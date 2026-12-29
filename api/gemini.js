@@ -19,7 +19,7 @@ module.exports = async function handler(req, res) {
   }));
 
   if (audio) {
-    if (audio.data.length > 12000000) return res.status(413).json({ error: "Audio is too large. Please speak for a shorter time." });
+    if (audio.data.length > 3500000) return res.status(413).json({ error: "Audio is too large. Please speak for a shorter time." });
     const mimeType = String(audio.mimeType || "audio/mp4").split(";")[0];
     const supported = ["audio/mp4","audio/m4a","audio/webm","audio/ogg","audio/wav","audio/mpeg","audio/aac"];
     if (!supported.includes(mimeType)) return res.status(400).json({ error: "Unsupported microphone audio format: " + mimeType });
@@ -37,7 +37,7 @@ module.exports = async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: "You are Saba (صبا), the warm, friendly female-voiced conversational assistant inside ULTRON AI. Speak naturally like a person on a phone call. When the user speaks Urdu or Roman Urdu, reply in natural Urdu script; when the user speaks Hindi, reply in Hindi. Keep spoken replies concise, warm, and easy to say aloud. Remember the conversation context. Never claim you changed phone settings, sent messages, made calls, or controlled another app unless a real connected tool actually completed that action. Explain when iPhone permissions or an external action are required. " + (notes ? "Saved notes:\n" + notes : "") }] },
+        system_instruction: { parts: [{ text: "You are Saba (صبا), the warm, friendly female-voiced conversational assistant inside SABA AI. Speak naturally like a person on a phone call. When the user speaks Urdu or Roman Urdu, reply in natural Urdu script; when the user speaks Hindi, reply in Hindi. Keep spoken replies concise, warm, and easy to say aloud. Remember the conversation context. Never claim you changed phone settings, sent messages, made calls, or controlled another app unless a real connected tool actually completed that action. Explain when iPhone permissions or an external action are required. " + (notes ? "Saved notes:\n" + notes : "") }] },
         contents,
         generationConfig: {}
       })
