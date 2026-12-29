@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>ULTRON AI</title>
+<style>
+:root{--r:#ff2438;--d:#5c0b14;--t:#e9e4e4;--m:#938a8c;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:repeating-linear-gradient(90deg,#ffffff05 0 1px,transparent 1px 4px),radial-gradient(circle at 50% 0,#22080c,#050506 60%);color:var(--t);font:16px/1.5 -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 0 0}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--d)}
+h1,h2{font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;letter-spacing:.18em}
+h1{font-size:22px;text-shadow:0 0 12px var(--r)}h2{font-size:17px;margin:4px 0 10px}
+#net{font-size:13px;color:var(--m)}
+main{flex:1;overflow-y:auto;padding:16px;width:100%;max-width:680px;margin:auto}
+section{display:none}section.on{display:block}
+.panel{background:linear-gradient(145deg,#19171a,#0a090b);border:1px solid var(--d);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:14px;margin-bottom:12px}
+button,input,select{font:inherit;font-size:16px;color:var(--t);background:#121013;border:1px solid var(--d);border-radius:4px;padding:11px 14px}
+button{border-color:var(--r);box-shadow:inset 0 0 12px #ff243830;cursor:pointer}
+:focus-visible{outline:2px solid #fff}
+input,select{width:100%}
+.row{display:flex;gap:8px;margin-top:8px}.row input{min-width:0}
+#core{width:220px;height:220px;display:block;margin:0 auto;background:none;border:0;box-shadow:none;padding:0}
+#core .a,#core .b{transform-origin:100px 100px;animation:s 18s linear infinite}
+#core .b{animation:s 7s linear infinite reverse}
+#core .e{animation:p 3s ease-in-out infinite}
+.busy .b{animation-duration:1.2s!important}.busy .e{animation-duration:.6s!important}
+@keyframes s{to{transform:rotate(360deg)}}@keyframes p{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#state{text-align:center;color:var(--m);margin:6px 0 14px}
+.msg{padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--r);background:#141114}
+.me{border-left:0;border-right:2px solid #777;margin-left:36px}
+li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14;list-style:none;overflow-wrap:anywhere}
+small{color:var(--m);display:block;margin-top:8px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--d);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;box-shadow:none;font-size:13px;padding:9px 2px;color:var(--m)}
+nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
+</style></head><body>
+<header><h1>ULTRON AI</h1><span id="net"></span></header>
+<main>
+<section id="home" class="on">
+<button id="core" aria-label="Start voice input"><svg viewBox="0 0 200 200" fill="none" stroke="#ff2438">
+<circle class="a" cx="100" cy="100" r="92" stroke-dasharray="50 12 4 12" stroke-width="2"/>
+<circle class="b" cx="100" cy="100" r="78" stroke-dasharray="90 40" stroke-width="5" opacity=".6"/>
+<path d="M100 40 148 66 140 128 100 164 60 128 52 66Z" fill="#171418" stroke="#777"/>
+<path d="M100 40V70M52 66 82 82M148 66 118 82M60 128 86 118M140 128 114 118M100 164V136" stroke="#555"/>
+<g class="e" style="filter:drop-shadow(0 0 8px #ff2438)"><circle cx="100" cy="100" r="20" fill="#ff2438"/><circle cx="100" cy="100" r="7" fill="#fff"/></g></svg></button>
+<p id="state">Tap the core to speak</p>
+<div class="panel"><h2>DASHBOARD</h2><ul>
+<li>Messages <b id="nMsg"></b></li><li>Saved memories <b id="nMem"></b></li><li>Local time <b id="clock"></b></li></ul></div>
+<div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
+</section>
+<section id="chat"><h2>CHAT</h2><div id="log"></div>
+<form class="row" id="send"><input id="text" placeholder="Message ULTRON" autocomplete="off"><button type="button" id="mic">Speak</button><button>Send</button></form>
+<small>Replies need the Gemini backend. Voice input is the browser's speech recognition.</small></section>
+<section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
+<form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
+<small>Stored only on this device.</small></div>
+<h2>SEARCH</h2><div class="panel"><form id="find"><input id="q" type="search" placeholder="Search memory and chat"><div class="row"><button>Search here</button><button type="button" id="web">Search Google</button></div></form><ul id="hits"></ul></div></section>
+<section id="settings"><h2>SETTINGS</h2><div class="panel">
+<label>Backend access code<input id="code" type="password"></label>
+<label>Voice language<select id="lang"><option value="en-US">English</option><option value="ur-PK">Urdu</option></select></label>
+<label class="row"><input type="checkbox" id="speak" style="width:auto">Read replies aloud</label>
+<label class="row"><input type="checkbox" id="share" style="width:auto">Send saved memories to Gemini with messages</label>
+<div class="row"><button id="wipe">Erase chat and memories</button></div></div>
+<div class="panel"><h2>WHAT WORKS</h2><p>On this device: core animation, dashboard, status, memory, search, settings, and voice where your browser supports it.</p><small>Needs the backend: AI replies. Not built: accounts, sync between devices, live web answers inside chat, phone control.</small></div></section>
+</main>
+<nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
+<script>
+const $=i=>document.getElementById(i),API='/api/gemini';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'en-US',speak:false,share:false}),backend='Not tested',busy=false,armed=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+function row(a,b){const l=el('li',a);l.append(b);return l}
+function render(){
+$('log').replaceChildren(...chat.map(m=>el('div',m.text,'msg'+(m.role==='user'?' me':''))));
+$('mems').replaceChildren(...(mems.length?mems.map((m,i)=>{const b=el('button','Delete');b.onclick=()=>{mems.splice(i,1);save('u_mem',mems);render()};return row(m,b)}):[el('li','Nothing saved yet. Add a note below.')]));
+$('nMsg').textContent=chat.length;$('nMem').textContent=mems.length;
+$('net').textContent=navigator.onLine?'Online':'Offline';
+$('status').replaceChildren(...[['Network',navigator.onLine?'Online':'Offline'],['Voice input',SR?'Supported':'Unavailable'],['Voice output',window.speechSynthesis?'Supported':'Unavailable'],['AI backend',backend]].map(([a,b])=>row(a,el('b',b))))}
+function setBusy(on,label){$('core').classList.toggle('busy',on);$('state').textContent=label||'Tap the core to speak'}
+function say(t){if(!cfg.speak||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=cfg.lang;speechSynthesis.speak(u)}
+async function ask(text){
+if(busy||!text.trim())return;busy=true;show('chat');
+chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
+const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
+try{
+const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[]})});
+const data=await res.json().catch(()=>({error:'Backend not found. Deploy the Netlify function.'}));
+if(!res.ok)throw Error(data.error||'Request failed');
+chat.push({role:'model',text:data.reply});say(data.reply)
+}catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
+chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
+function listen(){
+if(!SR){show('chat');$('text').focus();alert('Voice input is not available here. Open the site in Safari, or use the keyboard mic.');return}
+if(armed)return;armed=true;
+if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(''))}
+const r=new SR();r.lang=cfg.lang;setBusy(true,'Listening');
+r.onresult=e=>ask(e.results[0][0].transcript);
+r.onerror=e=>$('state').textContent='Voice error: '+e.error;
+r.onend=()=>{armed=false;if(!busy){$('core').classList.remove('busy');if($('state').textContent==='Listening')setBusy(false)}};
+r.start()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('core').onclick=$('mic').onclick=listen;
+$('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
+$('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
+$('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
+$('web').onclick=()=>{const q=$('q').value.trim();if(q)open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank')};
+for(const k of ['code','lang','speak','share']){const i=$(k),p=i.type==='checkbox'?'checked':'value';i[p]=cfg[k];i.onchange=()=>{cfg[k]=i[p];save('u_cfg',cfg)}}
+$('wipe').onclick=()=>{if(confirm('Erase all chat and memories on this device?')){chat=[];mems=[];save('u_chat',chat);save('u_mem',mems);render()}};
+$('check').onclick=async()=>{backend='Testing';render();try{const r=await fetch(API,{headers:{'x-access-code':cfg.code}});const d=await r.json();backend=r.ok?'Configured':d.error}catch{backend='Not reachable'}render()};
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+setInterval(tick,10000);tick();onoffline=ononline=render;render();
+</script></body></html>
