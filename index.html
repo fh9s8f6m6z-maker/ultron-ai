@@ -104,7 +104,7 @@ const femaleNames=/female|woman|zira|samantha|lekha|veena|heera|priya|google ह
 const female=matching.find(v=>femaleNames.test(v.name||''))||voices.find(v=>(v.lang||'').toLowerCase().startsWith(lang)&&femaleNames.test(v.name||''));
 const chosen=female||matching[0];
 if(chosen)u.voice=chosen;
-u.onend=()=>{};
+u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}listen()};setTimeout(resume,450)}};
 speechSynthesis.speak(u);return true;
 }
 async function ask(text,continueCall=false){
@@ -131,7 +131,7 @@ async function askAudio(blob,mimeType){
     if(!res.ok)throw Error(data.error||'Voice request failed');
     chat.push({role:'model',text:data.reply});say(data.reply,true);
   }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true});callMode=false;$('endCall').hidden=true}
-  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();if(callMode&&SR){const resume=()=>{if(!callMode)return;if(busy||window.speechSynthesis?.speaking){setTimeout(resume,300);return}startSpeechListening()};setTimeout(resume,350)}else if(callMode){setBusy(false,'صبا کا جواب آ گیا ہے۔ مزید بات کے لیے Speak دبائیں۔')}
+  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();if(callMode&&!window.speechSynthesis?.speaking)setBusy(false,'صبا کا جواب آ گیا ہے۔ دوبارہ بولیں۔')
 }
 function stopRecording(){
   if(callTimer){clearTimeout(callTimer);callTimer=null}
@@ -214,12 +214,14 @@ async function listen(){
     const types=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];
     const chosen=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
     const chunks=[];
+    let audioContext=null, analyser=null, monitorTimer=null, heardSpeech=false, lastLoudAt=0;
     mediaRecorder=new MediaRecorder(mediaStream,chosen?{mimeType:chosen}:undefined);
     mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     mediaRecorder.onerror=()=>{setBusy(false,'مائیک ریکارڈنگ میں مسئلہ آیا۔ دوبارہ کوشش کریں۔');callMode=false;$('endCall').hidden=true};
     mediaRecorder.onstop=()=>{
       const rec=mediaRecorder;mediaRecorder=null;
       const blob=new Blob(chunks,{type:rec?.mimeType||chosen||'audio/mp4'});
+      if(monitorTimer)clearInterval(monitorTimer);try{audioContext?.close()}catch(e){}
       mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;
       $('mic').textContent='Speak';
       if(blob.size<1500){setBusy(false,'آواز ریکارڈ نہیں ہوئی۔ دوبارہ کوشش کریں۔');if(callMode)armWakeWord();return}
@@ -227,12 +229,13 @@ async function listen(){
     };
     mediaRecorder.start(250);$('mic').textContent='Stop';
     $('endCall').hidden=false;
-    setBusy(true,'صبا سن رہی ہے — 12 سیکنڈ تک بولیں، یا پہلے Stop دبائیں۔');
-    callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},12000);
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(AudioCtx){audioContext=new AudioCtx();const source=audioContext.createMediaStreamSource(mediaStream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const samples=new Uint8Array(analyser.fftSize);monitorTimer=setInterval(()=>{if(!analyser||mediaRecorder?.state!=='recording')return;analyser.getByteTimeDomainData(samples);let energy=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;energy+=v*v}const rms=Math.sqrt(energy/samples.length);if(rms>0.025){heardSpeech=true;lastLoudAt=Date.now()}if(heardSpeech&&Date.now()-lastLoudAt>1400)stopRecording()},160);setBusy(true,'صبا سن رہی ہے — بولیں، خاموش ہوتے ہی جواب دے گی۔')}else{setBusy(true,'صبا سن رہی ہے — بات مکمل ہونے پر Stop دبائیں۔')}
+    callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},90000);
   }catch(e){
     mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;mediaRecorder=null;
     $('mic').textContent='Activate Saba';callMode=false;$('endCall').hidden=true;
-    const msg=e.name==='NotAllowedError'?'مائیک کی اجازت بند ہے۔ iPhone Settings میں Safari کے Microphone کو Allow کریں۔':e.name==='NotFoundError'?'مائیکروفون نہیں ملا۔':('مائیک شروع نہیں ہوا: '+e.message);
+    const msg=e.name==='NotAllowedError'?'مائیک کی اجازت بند ہے۔ iPhone Settings > Apps > Safari > Microphone میں Allow کریں، یا ویب سائٹ کی ترتیبات میں Microphone کو Allow کریں۔':e.name==='NotFoundError'?'مائیکروفون نہیں ملا۔':('مائیک شروع نہیں ہوا: '+e.message);
     setBusy(false,msg);
   }
 }
