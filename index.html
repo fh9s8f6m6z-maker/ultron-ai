@@ -78,8 +78,8 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null;
-cfg.speak=true;save('u_cfg',cfg);
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'ur-PK',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null;
+
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -92,7 +92,7 @@ $('net').textContent=navigator.onLine?'Online':'Offline';
 $('status').replaceChildren(...[['Network',navigator.onLine?'Online':'Offline'],['Voice input',navigator.mediaDevices?.getUserMedia&&window.MediaRecorder?'Ready':'Unavailable'],['Voice output',window.speechSynthesis?'Supported':'Unavailable'],['AI backend',backend]].map(([a,b])=>row(a,el('b',b))))}
 function setBusy(on,label){$('core').classList.toggle('busy',on);$('state').textContent=label||'Tap the core to speak'}
 function say(t,continueCall=false){
-if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
+if(!cfg.speak||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return false;
 speechSynthesis.cancel();
 const u=new SpeechSynthesisUtterance(t);
 u.lang=cfg.lang||'hi-IN';
@@ -240,7 +240,7 @@ function endCall(){
   callMode=false;conversationOn=false;stopWakeWord();stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'صبا کی کال ختم ہوگئی۔');
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('core').onclick=()=>{if(callMode){endCall();return}callMode=true;armWakeWord()};$('mic').onclick=()=>{if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=true;listen()};$('endCall').onclick=endCall;
+$('core').onclick=()=>{if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}callMode=true;listen()};$('mic').onclick=()=>{if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=true;listen()};$('endCall').onclick=endCall;
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
