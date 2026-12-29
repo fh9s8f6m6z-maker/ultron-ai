@@ -141,7 +141,7 @@ function armWakeWord(){
     let heard='';
     for(let i=e.resultIndex;i<e.results.length;i++)heard+=' '+e.results[i][0].transcript;
     const phrase=heard.toLowerCase().replace(/[.,!?،؛]/g,' ');
-    if(/hello\\s*saba|helo\\s*saba|ہیلو\\s*صبا|ہلو\\s*صبا|صبا/.test(phrase)){
+    if(/hello\s*saba|helo\s*saba|ہیلو\s*صبا|ہلو\s*صبا/.test(phrase)){
       wakeActive=false;try{r.stop()}catch(e){}wakeRecognition=null;
       setBusy(true,'جی، میں سن رہی ہوں…');listen();
     }
