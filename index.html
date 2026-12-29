@@ -106,13 +106,14 @@ u.lang=cfg.lang||'ur-PK';
 u.rate=0.96;u.pitch=1.08;u.volume=1;
 u.onerror=()=>{setBusy(false,'صبا کا جواب چیٹ میں ہے، مگر iPhone نے آواز چلانے سے روک دیا۔ فون کا Silent Mode بند کریں اور دوبارہ کوشش کریں۔')};
 const voices=speechSynthesis.getVoices()||[];
-const lang=(cfg.lang||'hi-IN').toLowerCase().split('-')[0];
+const lang=(cfg.lang||'ur-PK').toLowerCase().split('-')[0];
 const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang));
+const hindiVoices=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('hi'));
 const femaleNames=/female|woman|zira|samantha|lekha|veena|heera|priya|google हिन्दी|google hindi|karen|moira|tessa|ava|victoria/i;
-const female=matching.find(v=>femaleNames.test(v.name||''))||voices.find(v=>(v.lang||'').toLowerCase().startsWith(lang)&&femaleNames.test(v.name||''));
-const chosen=female||matching[0];
+const female=matching.find(v=>femaleNames.test(v.name||''))||hindiVoices.find(v=>femaleNames.test(v.name||''));
+const chosen=female||matching[0]||hindiVoices[0];
 if(chosen)u.voice=chosen;
-u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}listen()};setTimeout(resume,450)}};
+u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}conversationOn=false;startSpeechListening()};setTimeout(resume,450)}};
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
 async function ask(text,continueCall=false){
@@ -167,7 +168,7 @@ function startSpeechListening(){
       const remainder=cleaned.replace(wake,'').trim();
       setBusy(true,'جی، میں سن رہی ہوں…');
       if(remainder&&!performVoiceCommand(remainder))ask(remainder,true);
-      else {say('جی، میں سن رہی ہوں۔ فرمائیں۔',true);setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔')};
+      else {setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔');listen()};
       return;
     }
     if(!performVoiceCommand(cleaned))ask(cleaned,true);
@@ -211,7 +212,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=false;if(!SR){setBusy(true,'iPhone پر آواز ریکارڈ کرنے کے لیے مائیک بٹن استعمال کریں۔');listen();return}startSpeechListening();setBusy(true,'صبا تیار ہے — اسے بلانے کے لیے Hello Saba کہیں۔')}
+function armWakeWord(){conversationOn=false;if(!SR){callMode=false;setBusy(false,'اس Safari میں Wake Word دستیاب نہیں۔ مائیک بٹن سے دستی طور پر بات ریکارڈ کریں۔');return}callMode=true;startSpeechListening();setBusy(true,'صبا تیار ہے — “Hello Saba” یا “Saba, بات سنو” کہیں۔')}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
@@ -251,7 +252,7 @@ function endCall(){
   callMode=false;conversationOn=false;stopWakeWord();stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'صبا کی کال ختم ہوگئی۔');
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}callMode=true;listen()};$('mic').onclick=()=>{enableVoice();if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=true;listen()};$('endCall').onclick=endCall;
+$('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}armWakeWord()};$('mic').onclick=()=>{enableVoice();if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=false;listen()};$('endCall').onclick=endCall;
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
