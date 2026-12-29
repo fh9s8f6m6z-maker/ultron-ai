@@ -268,6 +268,7 @@ $('runShortcut').onclick=()=>{
 for(const k of ['code','lang','speak','share']){const i=$(k),p=i.type==='checkbox'?'checked':'value';i[p]=cfg[k];i.onchange=()=>{cfg[k]=i[p];save('u_cfg',cfg)}}
 $('wipe').onclick=()=>{if(confirm('Erase all chat and memories on this device?')){chat=[];mems=[];save('u_chat',chat);save('u_mem',mems);render()}};
 $('check').onclick=async()=>{backend='Testing';render();try{const r=await fetch(API,{headers:{'x-access-code':cfg.code}});const d=await r.json();backend=r.ok?'Configured':d.error}catch{backend='Not reachable'}render()};
-if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}\nconst tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
+const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 setInterval(tick,10000);tick();onoffline=ononline=render;render();
 </script></body></html>
