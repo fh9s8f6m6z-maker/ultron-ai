@@ -1,7 +1,7 @@
 
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SABA AI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.json">
 <title>SABA AI</title>
 <style>
 :root{--r:#ff2438;--d:#5c0b14;--t:#e9e4e4;--m:#938a8c;color-scheme:dark}
@@ -99,12 +99,12 @@ try{speechSynthesis.resume();const unlock=new SpeechSynthesisUtterance(' ');unlo
 }
 function say(t,continueCall=false){
 if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){setBusy(false,'اس Safari میں آواز سنانے کی سہولت دستیاب نہیں۔');return false}
-if(!cfg.speak){cfg.speak=true;$('speak').checked=true;save('u_cfg',cfg)}
+if(!cfg.speak)return false;
 try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
 const u=new SpeechSynthesisUtterance(t);
 u.lang=cfg.lang||'ur-PK';
 u.rate=0.96;u.pitch=1.08;u.volume=1;
-u.onerror=()=>{setBusy(false,'صبا کا جواب چیٹ میں ہے، مگر iPhone نے آواز چلانے سے روک دیا۔ فون کا Silent Mode بند کریں اور دوبارہ کوشش کریں۔')};
+u.onerror=()=>{setBusy(false,'صبا کا جواب چیٹ میں ہے، مگر iPhone نے آواز نہیں چلائی۔ آواز کی اجازت اور فون کا ساؤنڈ چیک کریں۔');if(continueCall&&callMode)setTimeout(()=>startSpeechListening(),700)};
 const voices=speechSynthesis.getVoices()||[];
 const lang=(cfg.lang||'ur-PK').toLowerCase().split('-')[0];
 const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang));
@@ -139,7 +139,7 @@ async function askAudio(blob,mimeType){
     const data=await res.json().catch(()=>({error:'AI server did not return a valid response'}));
     if(!res.ok)throw Error(data.error||'Voice request failed');
     chat.push({role:'model',text:data.reply});say(data.reply,true);
-  }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true});callMode=false;$('endCall').hidden=true}
+  }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true});callMode=false;$('endCall').hidden=true;$('mic').textContent='Activate Saba';}
   chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();if(callMode&&!window.speechSynthesis?.speaking)setBusy(false,'صبا کا جواب آ گیا ہے۔ دوبارہ بولیں۔')
 }
 function stopRecording(){
@@ -223,7 +223,7 @@ async function listen(){
     const types=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];
     const chosen=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
     const chunks=[];
-    let audioContext=null, analyser=null, monitorTimer=null, heardSpeech=false, lastLoudAt=0;
+    let audioContext=null, analyser=null, monitorTimer=null, heardSpeech=false, lastLoudAt=0, recordingStartedAt=Date.now();
     mediaRecorder=new MediaRecorder(mediaStream,chosen?{mimeType:chosen}:undefined);
     mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     mediaRecorder.onerror=()=>{setBusy(false,'مائیک ریکارڈنگ میں مسئلہ آیا۔ دوبارہ کوشش کریں۔');callMode=false;$('endCall').hidden=true};
@@ -239,7 +239,7 @@ async function listen(){
     mediaRecorder.start(250);$('mic').textContent='Stop';
     $('endCall').hidden=false;
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
-    if(AudioCtx){audioContext=new AudioCtx();const source=audioContext.createMediaStreamSource(mediaStream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const samples=new Uint8Array(analyser.fftSize);monitorTimer=setInterval(()=>{if(!analyser||mediaRecorder?.state!=='recording')return;analyser.getByteTimeDomainData(samples);let energy=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;energy+=v*v}const rms=Math.sqrt(energy/samples.length);if(rms>0.025){heardSpeech=true;lastLoudAt=Date.now()}if(heardSpeech&&Date.now()-lastLoudAt>1400)stopRecording()},160);setBusy(true,'صبا سن رہی ہے — بولیں، خاموش ہوتے ہی جواب دے گی۔')}else{setBusy(true,'صبا سن رہی ہے — بات مکمل ہونے پر Stop دبائیں۔')}
+    if(AudioCtx){audioContext=new AudioCtx();const source=audioContext.createMediaStreamSource(mediaStream);analyser=audioContext.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const samples=new Uint8Array(analyser.fftSize);monitorTimer=setInterval(()=>{if(!analyser||mediaRecorder?.state!=='recording')return;analyser.getByteTimeDomainData(samples);let energy=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;energy+=v*v}const rms=Math.sqrt(energy/samples.length);if(rms>0.025){heardSpeech=true;lastLoudAt=Date.now()}if((heardSpeech&&Date.now()-lastLoudAt>1400)||(!heardSpeech&&Date.now()-recordingStartedAt>15000))stopRecording()},160);setBusy(true,'صبا سن رہی ہے — بولیں، خاموش ہوتے ہی جواب دے گی۔')}else{setBusy(true,'صبا سن رہی ہے — بات مکمل ہونے پر Stop دبائیں۔')}
     callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},90000);
   }catch(e){
     mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;mediaRecorder=null;
@@ -268,6 +268,6 @@ $('runShortcut').onclick=()=>{
 for(const k of ['code','lang','speak','share']){const i=$(k),p=i.type==='checkbox'?'checked':'value';i[p]=cfg[k];i.onchange=()=>{cfg[k]=i[p];save('u_cfg',cfg)}}
 $('wipe').onclick=()=>{if(confirm('Erase all chat and memories on this device?')){chat=[];mems=[];save('u_chat',chat);save('u_mem',mems);render()}};
 $('check').onclick=async()=>{backend='Testing';render();try{const r=await fetch(API,{headers:{'x-access-code':cfg.code}});const d=await r.json();backend=r.ok?'Configured':d.error}catch{backend='Not reachable'}render()};
-const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}\nconst tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 setInterval(tick,10000);tick();onoffline=ononline=render;render();
 </script></body></html>
