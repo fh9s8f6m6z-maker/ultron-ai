@@ -54,7 +54,7 @@ export default async function handler(req, res) {
             }]
           },
           contents,
-         tools: [{ google_search: {} }]
+        
         })
       }
     );
