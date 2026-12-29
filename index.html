@@ -45,14 +45,14 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <path d="M100 40 148 66 140 128 100 164 60 128 52 66Z" fill="#171418" stroke="#777"/>
 <path d="M100 40V70M52 66 82 82M148 66 118 82M60 128 86 118M140 128 114 118M100 164V136" stroke="#555"/>
 <g class="e" style="filter:drop-shadow(0 0 8px #ff2438)"><circle cx="100" cy="100" r="20" fill="#ff2438"/><circle cx="100" cy="100" r="7" fill="#fff"/></g></svg></button>
-<p id="state">Activate Saba once, then say “Hello Saba”</p>
+<p id="state">Activate Saba once, then speak naturally</p>
 <div class="panel"><h2>DASHBOARD</h2><ul>
 <li>Messages <b id="nMsg"></b></li><li>Saved memories <b id="nMem"></b></li><li>Local time <b id="clock"></b></li></ul></div>
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
 <form class="row" id="send"><input id="text" placeholder="Message ULTRON" autocomplete="off"><button type="button" id="mic">Activate Saba</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
-<small>Replies need the Gemini backend. Wake word uses browser speech recognition; keep this page open and active.</small></section>
+<small>Tap Activate Saba once, then speak naturally. Keep this page open and active; iPhone may pause listening if Safari goes into the background.</small></section>
 <section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
 <form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
 <small>Stored only on this device.</small></div>
@@ -176,7 +176,7 @@ function startSpeechListening(){
       recognitionRestart=setTimeout(()=>startSpeechListening(),450);
     }
   };
-  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,conversationOn?'صبا سن رہی ہے — بات کریں۔':'صبا فعال ہے — “Hello Saba” کہیں۔')}
+  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,'صبا سن رہی ہے — بات کریں۔')}
   catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'آواز سننے کا عمل شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
 }
 function performVoiceCommand(raw){
@@ -203,7 +203,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=false;startSpeechListening()}
+function armWakeWord(){conversationOn=true;startSpeechListening()}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
