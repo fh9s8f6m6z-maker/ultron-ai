@@ -70,7 +70,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
 <div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
 <small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. ULTRON cannot run shortcuts silently or control every app.</small></div>
-<div class="panel"><h2>COMING NEXT</h2><p>We will connect voice commands to these actions in a later step, after testing that the buttons work on your iPhone.</p></div>
+<div class="panel"><h2>COMING NEXT</h2><p>Voice commands now support opening Google, YouTube and WhatsApp, searching Google, and running a named iPhone Shortcut. Say “Hello Saba” first, then give the command. Keep ULTRON open and active.</p></div>
 </section>
 </main>
 <nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="actions">Actions</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
@@ -158,11 +158,11 @@ function startSpeechListening(){
       conversationOn=true;
       const remainder=cleaned.replace(wake,'').trim();
       setBusy(true,'جی، میں سن رہی ہوں…');
-      if(remainder)ask(remainder,true);
+      if(remainder&&!performVoiceCommand(remainder))ask(remainder,true);
       else {say('جی، میں سن رہی ہوں۔ فرمائیں۔',true);setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔')};
       return;
     }
-    ask(cleaned,true);
+    if(!performVoiceCommand(cleaned))ask(cleaned,true);
   };
   r.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){
@@ -178,6 +178,30 @@ function startSpeechListening(){
   };
   try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,conversationOn?'صبا سن رہی ہے — بات کریں۔':'صبا فعال ہے — “Hello Saba” کہیں۔')}
   catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'آواز سننے کا عمل شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
+}
+function performVoiceCommand(raw){
+  const t=raw.toLowerCase().trim().replace(/[.,!?،؛]/g,' ').replace(/\\s+/g,' ');
+  let url=null,reply='';
+  const open=(names)=>names.some(x=>t.includes(x));
+  if(open(['open google','google kholo','گوگل کھولو','گوگل کھول دو','گوگل اوپن کرو','open گوگل'])){
+    url='https://www.google.com/';reply='گوگل کھول رہی ہوں۔';
+  }else if(open(['open youtube','youtube kholo','یوٹیوب کھولو','یوٹیوب کھول دو','یوٹیوب اوپن کرو'])){
+    url='https://www.youtube.com/';reply='یوٹیوب کھول رہی ہوں۔';
+  }else if(open(['open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ کھول دو','واٹس ایپ اوپن کرو'])){
+    url='https://wa.me/';reply='واٹس ایپ کھول رہی ہوں۔';
+  }else{
+    const patterns=[/^(?:search google for|google par|google pe|گوگل پر)\\s+(.+?)(?:\\s+(?:search karo|سرچ کرو|تلاش کرو))?$/i,/^(.+?)\\s+(?:google par search karo|گوگل پر سرچ کرو|سرچ کرو)$/i];
+    for(const p of patterns){const m=t.match(p);if(m&&m[1]){url='https://www.google.com/search?q='+encodeURIComponent(m[1].trim());reply='گوگل پر تلاش کر رہی ہوں: '+m[1].trim();break}}
+  }
+  if(!url){
+    const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\\s+(.+)$/i);
+    if(sm){const name=sm[1].trim();url='shortcuts://run-shortcut?name='+encodeURIComponent(name);reply='iPhone Shortcut چلانے کی درخواست بھیج رہی ہوں: '+name}
+  }
+  if(!url)return false;
+  chat.push({role:'user',text:raw},{role:'model',text:reply});chat=chat.slice(-60);save('u_chat',chat);render();
+  setBusy(false,reply);
+  setTimeout(()=>{window.location.href=url},500);
+  return true;
 }
 function armWakeWord(){conversationOn=false;startSpeechListening()}
 async function listen(){
