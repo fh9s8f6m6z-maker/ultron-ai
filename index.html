@@ -176,7 +176,7 @@ function startSpeechListening(){
       recognitionRestart=setTimeout(()=>startSpeechListening(),450);
     }
   };
-  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,'صبا سن رہی ہے — بات کریں۔')}
+  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,conversationOn?'صبا سن رہی ہے — بات کریں۔':'صبا تیار ہے — Hello Saba کہیں۔')}
   catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'آواز سننے کا عمل شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
 }
 function performVoiceCommand(raw){
@@ -203,7 +203,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=true;startSpeechListening()}
+function armWakeWord(){conversationOn=false;startSpeechListening();setBusy(true,'صبا تیار ہے — اسے بلانے کے لیے Hello Saba کہیں۔')}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
