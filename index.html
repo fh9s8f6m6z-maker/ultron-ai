@@ -45,13 +45,13 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <path d="M100 40 148 66 140 128 100 164 60 128 52 66Z" fill="#171418" stroke="#777"/>
 <path d="M100 40V70M52 66 82 82M148 66 118 82M60 128 86 118M140 128 114 118M100 164V136" stroke="#555"/>
 <g class="e" style="filter:drop-shadow(0 0 8px #ff2438)"><circle cx="100" cy="100" r="20" fill="#ff2438"/><circle cx="100" cy="100" r="7" fill="#fff"/></g></svg></button>
-<p id="state">Tap Activate Saba, then say “Hello Saba”</p>
+<p id="state">Activate Saba once, then say “Hello Saba”</p>
 <div class="panel"><h2>DASHBOARD</h2><ul>
 <li>Messages <b id="nMsg"></b></li><li>Saved memories <b id="nMem"></b></li><li>Local time <b id="clock"></b></li></ul></div>
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
-<form class="row" id="send"><input id="text" placeholder="Message ULTRON" autocomplete="off"><button type="button" id="mic">Start call</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
+<form class="row" id="send"><input id="text" placeholder="Message ULTRON" autocomplete="off"><button type="button" id="mic">Activate Saba</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
 <small>Replies need the Gemini backend. Wake word uses browser speech recognition; keep this page open and active.</small></section>
 <section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
 <form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
@@ -70,7 +70,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false;
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null;
 cfg.speak=true;save('u_cfg',cfg);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
@@ -96,10 +96,10 @@ const femaleNames=/female|woman|zira|samantha|lekha|veena|heera|priya|google ह
 const female=matching.find(v=>femaleNames.test(v.name||''))||voices.find(v=>(v.lang||'').toLowerCase().startsWith(lang)&&femaleNames.test(v.name||''));
 const chosen=female||matching[0];
 if(chosen)u.voice=chosen;
-u.onend=()=>{if(continueCall&&callMode&&!busy)armWakeWord()};
+u.onend=()=>{if(continueCall&&callMode&&!busy)startSpeechListening()};
 speechSynthesis.speak(u);return true;
 }
-async function ask(text){
+async function ask(text,continueCall=false){
 if(busy||!text.trim())return;busy=true;show('chat');
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
 const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
@@ -107,7 +107,7 @@ try{
 const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[]})});
 const data=await res.json().catch(()=>({error:'Backend not found. Deploy the Netlify function.'}));
 if(!res.ok)throw Error(data.error||'Request failed');
-chat.push({role:'model',text:data.reply});say(data.reply)
+chat.push({role:'model',text:data.reply});say(data.reply,continueCall)
 }catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
 async function askAudio(blob,mimeType){
@@ -129,30 +129,47 @@ function stopRecording(){
 }
 function stopWakeWord(){
   wakeActive=false;
+  if(recognitionRestart){clearTimeout(recognitionRestart);recognitionRestart=null}
   if(wakeRecognition){try{wakeRecognition.onend=null;wakeRecognition.stop()}catch(e){}wakeRecognition=null}
 }
-function armWakeWord(){
+function startSpeechListening(){
   if(!callMode||busy)return;
   const Engine=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Engine){setBusy(false,'اس iPhone براؤزر میں wake-word سننے کی سہولت دستیاب نہیں۔');callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;return}
+  if(!Engine){setBusy(false,'اس براؤزر میں آواز پہچاننے کی سہولت موجود نہیں۔');callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;return}
   stopWakeWord();wakeActive=true;
-  const r=new Engine();wakeRecognition=r;r.lang=cfg.lang||'ur-PK';r.continuous=true;r.interimResults=true;
+  const r=new Engine();wakeRecognition=r;r.lang=cfg.lang||'ur-PK';r.continuous=false;r.interimResults=false;
   r.onresult=e=>{
-    let heard='';
-    for(let i=e.resultIndex;i<e.results.length;i++)heard+=' '+e.results[i][0].transcript;
-    const phrase=heard.toLowerCase().replace(/[.,!?،؛]/g,' ');
-    if(/hello\s*saba|helo\s*saba|ہیلو\s*صبا|ہلو\s*صبا/.test(phrase)){
-      wakeActive=false;try{r.stop()}catch(e){}wakeRecognition=null;
-      setBusy(true,'جی، میں سن رہی ہوں…');listen();
+    const transcript=Array.from(e.results).map(x=>x[0]?.transcript||'').join(' ').trim();
+    if(!transcript)return;
+    const cleaned=transcript.replace(/[.,!?،؛]/g,' ').trim();
+    const wake=/hello\s*saba|helo\s*saba|ہیلو\s*صبا|ہلو\s*صبا/i;
+    if(!conversationOn){
+      if(!wake.test(cleaned))return;
+      conversationOn=true;
+      const remainder=cleaned.replace(wake,'').trim();
+      setBusy(true,'جی، میں سن رہی ہوں…');
+      if(remainder)ask(remainder,true);
+      else setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔');
+      return;
     }
+    ask(cleaned,true);
   };
   r.onerror=e=>{
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){callMode=false;stopWakeWord();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'مائیک یا Speech Recognition کی اجازت نہیں ملی۔')}
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture'){
+      callMode=false;conversationOn=false;stopWakeWord();$('endCall').hidden=true;$('mic').textContent='Activate Saba';
+      setBusy(false,'مائیک یا آواز کی اجازت دستیاب نہیں۔ iPhone میں Microphone اجازت چیک کریں۔');
+    }
   };
-  r.onend=()=>{if(wakeActive&&callMode&&!busy){try{r.start()}catch(e){}}};
-  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,'صبا فعال ہے — “Hello Saba” کہیں۔')}
-  catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'Wake-word شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
+  r.onend=()=>{
+    if(wakeRecognition===r)wakeRecognition=null;
+    if(callMode&&!busy&&wakeActive){
+      recognitionRestart=setTimeout(()=>startSpeechListening(),450);
+    }
+  };
+  try{r.start();$('mic').textContent='Saba Active';$('endCall').hidden=false;setBusy(true,conversationOn?'صبا سن رہی ہے — بات کریں۔':'صبا فعال ہے — “Hello Saba” کہیں۔')}
+  catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'آواز سننے کا عمل شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
 }
+function armWakeWord(){conversationOn=false;startSpeechListening()}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
@@ -186,7 +203,7 @@ async function listen(){
   }
 }
 function endCall(){
-  callMode=false;stopWakeWord();stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'صبا کی کال ختم ہوگئی۔');
+  callMode=false;conversationOn=false;stopWakeWord();stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'صبا کی کال ختم ہوگئی۔');
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=$('mic').onclick=()=>{if(callMode){endCall();return}callMode=true;armWakeWord()};$('endCall').onclick=endCall;
