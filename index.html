@@ -144,19 +144,8 @@ function listen(){
     }else{
       setBusy(false,'کوئی آواز موصول نہیں ہوئی۔ دوبارہ مائیک دبائیں۔');
     }
-  };
-  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-  try{
-    recognition.start();
-  }catch(e){
-    armed=false;
-    recognition=null;
-    $('mic').textContent='Speak';
-    setBusy(false,'مائیک دوبارہ دبائیں');
   }
-}
-  
-  r.lang=cfg.lang;
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
   r.continuous=false;
   r.interimResults=false;
 
