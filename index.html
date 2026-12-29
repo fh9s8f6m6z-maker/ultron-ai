@@ -70,7 +70,8 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:false,share:false}),backend='Not tested',busy=false,armed=false,recognition=null,voiceText='';
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:true,share:false}),backend='Not tested',busy=false,armed=false,recognition=null,voiceText='';
+cfg.speak=true;save('u_cfg',cfg);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -82,7 +83,21 @@ $('nMsg').textContent=chat.length;$('nMem').textContent=mems.length;
 $('net').textContent=navigator.onLine?'Online':'Offline';
 $('status').replaceChildren(...[['Network',navigator.onLine?'Online':'Offline'],['Voice input',SR?'Supported':'Unavailable'],['Voice output',window.speechSynthesis?'Supported':'Unavailable'],['AI backend',backend]].map(([a,b])=>row(a,el('b',b))))}
 function setBusy(on,label){$('core').classList.toggle('busy',on);$('state').textContent=label||'Tap the core to speak'}
-function say(t){if(!cfg.speak||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=cfg.lang;speechSynthesis.speak(u)}
+function say(t){
+if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+speechSynthesis.cancel();
+const u=new SpeechSynthesisUtterance(t);
+u.lang=cfg.lang||'hi-IN';
+u.rate=0.96;u.pitch=1.12;u.volume=1;
+const voices=speechSynthesis.getVoices()||[];
+const lang=(cfg.lang||'hi-IN').toLowerCase().split('-')[0];
+const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang));
+const femaleNames=/female|woman|zira|samantha|lekha|veena|heera|priya|google हिन्दी|google hindi|karen|moira|tessa|ava|victoria/i;
+const female=matching.find(v=>femaleNames.test(v.name||''))||voices.find(v=>(v.lang||'').toLowerCase().startsWith(lang)&&femaleNames.test(v.name||''));
+const chosen=female||matching[0];
+if(chosen)u.voice=chosen;
+speechSynthesis.speak(u);
+}
 async function ask(text){
 if(busy||!text.trim())return;busy=true;show('chat');
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
