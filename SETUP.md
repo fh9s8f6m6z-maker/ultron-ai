@@ -1,18 +1,34 @@
-# ULTRON AI setup on iPhone
+# SABA AI — setup and device notes
 
-1. In the Gemini site aistudio.google.com, create an API key. Keep it private.
-2. In Safari, sign in to github.com and create a new repository (private is fine).
-3. Add file > Upload files: add index.html and netlify.toml. Commit.
-4. Add file > Create new file. Name it exactly: netlify/functions/gemini.mjs
-   Paste the contents of gemini.mjs and commit.
-5. At app.netlify.com: add a new project > import from GitHub > pick the repository > deploy.
-6. In the Netlify project's environment variables add:
-   - GEMINI_API_KEY = your key
-   - APP_ACCESS_CODE = a long password you invent
-   - GEMINI_MODEL (optional, default gemini-flash-latest)
-7. Redeploy (Deploys > Trigger deploy).
-8. Open your site, go to Settings, enter the access code, then Core > Test AI backend.
-9. Optional: Safari Share > Add to Home Screen. If voice input fails there, use Safari.
+## Hosting
+This repository is connected to Vercel. Pushes to the `main` branch deploy to the production project automatically.
 
-Never put the API key in index.html or in GitHub.
-"Configured" means the variables exist; send a chat message to confirm the key works.
+## Required Vercel environment variables
+Set these under Project Settings → Environment Variables, with the Production target selected:
+
+- `GEMINI_API_KEY`: your private key from Google AI Studio.
+- `APP_ACCESS_CODE`: a private password you choose and enter in SABA's Settings screen.
+
+Never place either value in `index.html`, GitHub source, or a public message. After changing a production variable, redeploy the project.
+
+## iPhone setup
+1. Open the production URL in Safari.
+2. Open SABA → Settings and enter the same `APP_ACCESS_CODE` saved in Vercel.
+3. Keep the voice language set to Urdu if you want Urdu responses.
+4. Tap the SABA core once to request a foreground voice session. If Safari supports speech recognition, say “Hello Saba” or “Saba, baat suno”. Otherwise use the Speak button.
+5. To add it to the Home Screen, use Safari Share → Add to Home Screen.
+
+## What this web app can do
+- Chat with Gemini through the protected `/api/gemini` server endpoint.
+- Send recorded voice messages to Gemini and speak replies using iPhone's available system voices.
+- Store chat and saved notes locally in this browser.
+- Open supported websites and launch named iPhone Shortcuts when iOS permits.
+
+## iPhone limitations
+This is an installable web app, not a native iOS app. iOS does not allow it to listen continuously after Safari is backgrounded or the phone is locked, and it cannot freely control other apps or system settings. Those actions require user-approved Shortcuts or a native iOS app, and Apple still restricts some operations.
+
+## AI model
+The server uses Google's `gemini-3.5-flash-lite` GenerateContent API for text and supported audio inputs. Availability and free-tier quotas are controlled by Google. If requests fail, check the Google AI Studio key, its API access/quota, the Vercel environment variables, and the access code entered in SABA.
+
+## Privacy
+Chat and saved notes are stored in the browser's local storage. Notes are only sent to Gemini when the “Send saved memories” setting is enabled. The Gemini key remains on the server and is not included in the web page.
