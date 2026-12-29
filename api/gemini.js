@@ -1,4 +1,4 @@
-
+ 
 export default async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   const code = process.env.APP_ACCESS_CODE;
