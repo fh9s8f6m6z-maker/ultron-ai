@@ -94,6 +94,45 @@ chat.push({role:'model',text:data.reply});say(data.reply)
 }catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
 function listen(){
+  if(!SR){
+    show('chat');
+    alert('Voice input is not supported. Open in Safari.');
+    return;
+  }
+
+  if(armed || busy) return;
+
+  armed=true;
+  const r=new SR();
+  r.lang=cfg.lang;
+  r.continuous=false;
+  r.interimResults=false;
+
+  setBusy(true,'ULTRON سن رہا ہے...');
+
+  r.onresult=e=>{
+    const spoken=e.results[0][0].transcript;
+    $('state').textContent='آپ کی بات موصول ہوگئی';
+    ask(spoken);
+  };
+
+  r.onerror=e=>{
+    armed=false;
+    setBusy(false,'مائیک مسئلہ: '+e.error);
+  };
+
+  r.onend=()=>{
+    armed=false;
+    if(!busy) setBusy(false);
+  };
+
+  try{
+    r.start();
+  }catch(e){
+    armed=false;
+    setBusy(false,'مائیک دوبارہ دبائیں');
+  }
+}
 if(!SR){show('chat');$('text').focus();alert('Voice input is not available here. Open the site in Safari, or use the keyboard mic.');return}
 if(armed)return;armed=true;
 if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(''))}
