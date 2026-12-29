@@ -160,7 +160,7 @@ async function listen(){
   }
 }
 function endCall(){
-  callMode=false;stopRecording();speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Start call';setBusy(false,'صبا کی کال ختم ہوگئی۔');
+  callMode=false;stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Start call';setBusy(false,'صبا کی کال ختم ہوگئی۔');
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=$('mic').onclick=()=>{if(!callMode)callMode=true;listen()};$('endCall').onclick=endCall;
