@@ -97,33 +97,44 @@ chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('l
 function listen(){
   if(!SR){
     show('chat');
-    $('state').textContent='Voice input is not supported in this browser. Try Safari.';
+    setBusy(false,'اس براؤزر میں وائس سننے کی سہولت دستیاب نہیں۔ Safari میں کھول کر دیکھیں۔');
     return;
   }
   if(busy) return;
   if(armed && recognition){
     $('mic').textContent='Speak';
     $('state').textContent='آپ کی بات مکمل ہو رہی ہے...';
-    recognition.stop();
+    try{recognition.stop()}catch(e){}
     return;
   }
   voiceText='';
   armed=true;
   recognition=new SR();
   recognition.lang=cfg.lang;
-  recognition.continuous=false;
-  recognition.interimResults=false;
-  $('mic').textContent='Stop';
+  recognition.continuous=true;
+  recognition.interimResults=true;
   show('chat');
-  setBusy(true,'ULTRON سن رہا ہے... بولنا مکمل ہو تو Stop دبائیں');
+  $('mic').textContent='Stop';
+  setBusy(true,'مائیک کھل گیا — اب بولیں...');
+  recognition.onstart=()=>setBusy(true,'سن رہا ہوں — اب بولیں...');
+  recognition.onaudiostart=()=>setBusy(true,'آواز سن رہا ہوں...');
+  recognition.onspeechstart=()=>setBusy(true,'آپ کی آواز مل گئی...');
   recognition.onresult=e=>{
-    voiceText=(e.results[0]?.[0]?.transcript||'').trim();
+    let interim='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const part=e.results[i][0]?.transcript||'';
+      if(e.results[i].isFinal) voiceText+=part+' ';
+      else interim+=part;
+    }
+    const shown=(voiceText+interim).trim();
+    $('state').textContent=shown ? 'سنا گیا: '+shown : 'آواز سن رہا ہوں...';
   };
+  recognition.onnomatch=()=>setBusy(true,'آواز واضح نہیں ہوئی۔ قریب سے اور آہستہ بولیں۔');
   recognition.onerror=e=>{
     armed=false;
     recognition=null;
     $('mic').textContent='Speak';
-    setBusy(false,'مائیک مسئلہ: '+e.error+'۔ دوبارہ کوشش کریں۔');
+    setBusy(false,'مائیک/وائس ایرر: '+e.error+'۔ دوبارہ کوشش کریں۔');
   };
   recognition.onend=()=>{
     armed=false;
@@ -137,15 +148,15 @@ function listen(){
       setBusy(false,'آپ کی بات موصول ہوگئی، جواب تیار ہو رہا ہے...');
       ask(spoken);
     }else{
-      setBusy(false,'آواز موصول نہیں ہوئی۔ Speak دبا کر دوبارہ بولیں۔');
+      setBusy(false,'کوئی الفاظ موصول نہیں ہوئے۔ اگر Stop دبایا تھا تو دوبارہ Speak دبائیں اور بولتے وقت مائیک اجازت دیں۔');
     }
   };
-  try{ recognition.start(); }
+  try{recognition.start()}
   catch(e){
     armed=false;
     recognition=null;
     $('mic').textContent='Speak';
-    setBusy(false,'مائیک شروع نہیں ہوا۔ دوبارہ کوشش کریں۔');
+    setBusy(false,'وائس شروع نہیں ہوئی: '+e.message);
   }
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
