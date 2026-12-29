@@ -133,14 +133,7 @@ function listen(){
     setBusy(false,'مائیک دوبارہ دبائیں');
   }
 }
-if(!SR){show('chat');$('text').focus();alert('Voice input is not available here. Open the site in Safari, or use the keyboard mic.');return}
-if(armed)return;armed=true;
-if(window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(''))}
-const r=new SR();r.lang=cfg.lang;setBusy(true,'Listening');
-r.onresult=e=>ask(e.results[0][0].transcript);
-r.onerror=e=>$('state').textContent='Voice error: '+e.error;
-r.onend=()=>{armed=false;if(!busy){$('core').classList.remove('busy');if($('state').textContent==='Listening')setBusy(false)}};
-r.start()}
+
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=$('mic').onclick=listen;
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
