@@ -107,8 +107,10 @@ try{
 const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[]})});
 const data=await res.json().catch(()=>({error:'Backend not found. Deploy the Netlify function.'}));
 if(!res.ok)throw Error(data.error||'Request failed');
-chat.push({role:'model',text:data.reply});say(data.reply,continueCall)
-}catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
+chat.push({role:'model',text:data.reply});
+const spoken=say(data.reply,continueCall);
+if(!spoken&&continueCall)setBusy(false,'جواب چیٹ میں آ گیا ہے؛ اس براؤزر میں آواز نہیں چل سکی۔');
+}catch(e){const msg='صبا کا جواب نہیں آ سکا: '+e.message;chat.push({role:'model',text:msg,err:true});if(continueCall){say(msg,false);setBusy(false,'جواب میں مسئلہ آیا — چیٹ میں وجہ دیکھیں۔')}}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
 async function askAudio(blob,mimeType){
   if(busy)return;
@@ -149,7 +151,7 @@ function startSpeechListening(){
       const remainder=cleaned.replace(wake,'').trim();
       setBusy(true,'جی، میں سن رہی ہوں…');
       if(remainder)ask(remainder,true);
-      else setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔');
+      else {say('جی، میں سن رہی ہوں۔ فرمائیں۔',true);setBusy(true,'جی، فرمائیں۔ میں سن رہی ہوں۔')};
       return;
     }
     ask(cleaned,true);
@@ -197,7 +199,7 @@ async function listen(){
     callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},60000);
   }catch(e){
     mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;mediaRecorder=null;
-    $('mic').textContent='Start call';callMode=false;$('endCall').hidden=true;
+    $('mic').textContent='Activate Saba';callMode=false;$('endCall').hidden=true;
     const msg=e.name==='NotAllowedError'?'مائیک کی اجازت بند ہے۔ iPhone Settings میں Safari کے Microphone کو Allow کریں۔':e.name==='NotFoundError'?'مائیکروفون نہیں ملا۔':('مائیک شروع نہیں ہوا: '+e.message);
     setBusy(false,msg);
   }
