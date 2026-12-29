@@ -81,7 +81,7 @@ $('log').replaceChildren(...chat.map(m=>el('div',m.text,'msg'+(m.role==='user'?'
 $('mems').replaceChildren(...(mems.length?mems.map((m,i)=>{const b=el('button','Delete');b.onclick=()=>{mems.splice(i,1);save('u_mem',mems);render()};return row(m,b)}):[el('li','Nothing saved yet. Add a note below.')]));
 $('nMsg').textContent=chat.length;$('nMem').textContent=mems.length;
 $('net').textContent=navigator.onLine?'Online':'Offline';
-$('status').replaceChildren(...[['Network',navigator.onLine?'Online':'Offline'],['Voice input',SR?'Supported':'Unavailable'],['Voice output',window.speechSynthesis?'Supported':'Unavailable'],['AI backend',backend]].map(([a,b])=>row(a,el('b',b))))}
+$('status').replaceChildren(...[['Network',navigator.onLine?'Online':'Offline'],['Voice input',navigator.mediaDevices?.getUserMedia&&window.MediaRecorder?'Ready':'Unavailable'],['Voice output',window.speechSynthesis?'Supported':'Unavailable'],['AI backend',backend]].map(([a,b])=>row(a,el('b',b))))}
 function setBusy(on,label){$('core').classList.toggle('busy',on);$('state').textContent=label||'Tap the core to speak'}
 function say(t){
 if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
@@ -109,54 +109,73 @@ if(!res.ok)throw Error(data.error||'Request failed');
 chat.push({role:'model',text:data.reply});say(data.reply)
 }catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
-function listen(){
-  if(!SR){show('chat');setBusy(false,'iPhone پر Safari میں کھول کر آزمائیں۔');return}
+let mediaRecorder=null,mediaStream=null,audioContext=null,silenceFrame=0;
+async function askAudio(blob,mimeType){
   if(busy)return;
-  if(armed){
-    armed=false;
-    $('mic').textContent='Speak';
-    setBusy(true,'آپ کی بات مکمل ہو رہی ہے...');
-    try{if(recognition)recognition.stop()}catch(e){}
-    return;
-  }
-  voiceText='';armed=true;show('chat');$('mic').textContent='Stop';
-  setBusy(true,'ULTRON سن رہا ہے — اب بولیں...');
-  function startRecognition(){
-    if(!armed)return;
-    const r=new SR();recognition=r;
-    r.lang=cfg.lang||'hi-IN';r.continuous=true;r.interimResults=true;
-    r.onstart=()=>{if(armed)setBusy(true,'سن رہا ہوں — بات جاری رکھیں...')};
-    r.onresult=e=>{
-      let interim='';
-      for(let i=e.resultIndex;i<e.results.length;i++){
-        const part=e.results[i][0]?.transcript||'';
-        if(e.results[i].isFinal)voiceText+=part+' ';else interim+=part;
-      }
-      const preview=(voiceText+interim).trim();
-      if(preview)$('state').textContent='سمجھا گیا: '+preview;
+  busy=true;show('chat');chat.push({role:'user',text:'🎙️ Voice message'});render();setBusy(true,'آپ کی آواز سمجھ رہا ہوں...');
+  try{
+    const reader=new FileReader();
+    const base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob)});
+    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],audio:{mimeType:mimeType||blob.type||'audio/mp4',data:base64}})});
+    const data=await res.json().catch(()=>({error:'AI server did not return a valid response'}));
+    if(!res.ok)throw Error(data.error||'Voice request failed');
+    chat.push({role:'model',text:data.reply});say(data.reply);
+  }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true})}
+  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();
+}
+function stopRecording(){
+  if(mediaRecorder&&mediaRecorder.state!=='inactive'){try{mediaRecorder.stop()}catch(e){}}
+}
+async function listen(){
+  if(busy)return;
+  if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){show('chat');setBusy(false,'یہ Safari اس مائیک ریکارڈنگ کو سپورٹ نہیں کرتا۔ تازہ iOS Safari میں کھولیں۔');return}
+  try{
+    setBusy(true,'مائیک کی اجازت مانگی جا رہی ہے...');
+    mediaStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+    const types=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];
+    const chosen=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
+    const chunks=[];
+    mediaRecorder=new MediaRecorder(mediaStream,chosen?{mimeType:chosen}:undefined);
+    mediaRecorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    mediaRecorder.onerror=()=>{setBusy(false,'مائیک ریکارڈنگ میں مسئلہ آیا۔ دوبارہ کوشش کریں۔');};
+    mediaRecorder.onstop=()=>{
+      const rec=mediaRecorder;mediaRecorder=null;
+      const blob=new Blob(chunks,{type:rec?.mimeType||chosen||'audio/mp4'});
+      mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;
+      if(audioContext){audioContext.close().catch(()=>{});audioContext=null}
+      cancelAnimationFrame(silenceFrame);$('mic').textContent='Speak';
+      if(blob.size<1500){setBusy(false,'آواز نہیں ملی۔ دوبارہ Speak دبائیں۔');return}
+      askAudio(blob,blob.type);
     };
-    r.onerror=e=>{
-      if(armed&&(e.error==='no-speech'||e.error==='aborted'))return;
-      armed=false;recognition=null;$('mic').textContent='Speak';
-      setBusy(false,'وائس ایرر: '+e.error+'۔ Settings میں زبان چیک کریں۔');
-    };
-    r.onend=()=>{
-      if(recognition!==r)return;
-      recognition=null;
-      if(armed){setBusy(true,'سننا دوبارہ شروع کر رہا ہوں...');startRecognition();return}
-      $('mic').textContent='Speak';
-      const spoken=voiceText.trim();
-      if(spoken){
-        cfg.speak=true;save('u_cfg',cfg);$('speak').checked=true;
-        setBusy(false,'آپ کی بات موصول ہوگئی، جواب تیار ہو رہا ہے...');ask(spoken);
-      }else setBusy(false,'الفاظ نہیں ملے۔ Hindi منتخب کر کے دوبارہ بولیں۔');
-    };
-    try{r.start()}catch(err){
-      armed=false;recognition=null;$('mic').textContent='Speak';
-      setBusy(false,'مائیک شروع نہیں ہوا۔ دوبارہ کوشش کریں۔');
+    mediaRecorder.start(250);$('mic').textContent='Stop';
+    setBusy(true,'ULTRON سن رہا ہے — بولیں، مکمل ہونے پر خود رک جائے گا...');
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){
+      audioContext=new AC();
+      const source=audioContext.createMediaStreamSource(mediaStream),analyser=audioContext.createAnalyser();
+      analyser.fftSize=1024;source.connect(analyser);
+      const samples=new Uint8Array(analyser.fftSize);
+      let heard=false,lastSound=Date.now(),began=Date.now();
+      const watch=()=>{
+        if(!mediaRecorder||mediaRecorder.state!=='recording')return;
+        analyser.getByteTimeDomainData(samples);
+        let sum=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;sum+=v*v}
+        const rms=Math.sqrt(sum/samples.length),now=Date.now();
+        if(rms>0.025){heard=true;lastSound=now}
+        if((heard&&now-lastSound>1400)||( !heard&&now-began>9000)||(now-began>18000)){stopRecording();return}
+        silenceFrame=requestAnimationFrame(watch);
+      };
+      audioContext.resume().then(()=>{silenceFrame=requestAnimationFrame(watch)}).catch(()=>{});
+    }else{
+      setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},12000);
     }
+  }catch(e){
+    mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;mediaRecorder=null;
+    $('mic').textContent='Speak';
+    const msg=e.name==='NotAllowedError'?'مائیک کی اجازت بند ہے۔ iPhone Settings میں Safari کے Microphone کو Allow کریں۔':e.name==='NotFoundError'?'مائیکروفون نہیں ملا۔':('مائیک شروع نہیں ہوا: '+e.message);
+    setBusy(false,msg);
   }
-  startRecognition();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=$('mic').onclick=listen;
