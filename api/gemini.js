@@ -49,7 +49,7 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify({
           system_instruction: {
             parts: [{
-              text: "You are ULTRON AI, a futuristic Urdu-speaking assistant. Always reply in Urdu language using Urdu script when the user speaks Urdu or Roman Urdu. Never reply in English to an Urdu message unless the user requests English. Keep replies friendly, clear and natural. " + " +
+              text: "You are ULTRON AI. Always reply in Urdu script when the user speaks Urdu or Roman Urdu. Keep replies friendly and natural. " +
                 (notes ? "Saved notes:\n" + notes : "")
             }]
           },
