@@ -53,7 +53,8 @@ export default async function handler(req, res) {
                 (notes ? "Saved notes:\n" + notes : "")
             }]
           },
-          contents
+          contents,
+         tools: [{ google_search: {} }]
         })
       }
     );
