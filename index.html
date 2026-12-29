@@ -1,7 +1,7 @@
 
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SABA AI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="SABA AI"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>SABA AI</title>
 <style>
 :root{--r:#ff2438;--d:#5c0b14;--t:#e9e4e4;--m:#938a8c;color-scheme:dark}
@@ -161,7 +161,7 @@ function startSpeechListening(){
     const transcript=Array.from(e.results).map(x=>x[0]?.transcript||'').join(' ').trim();
     if(!transcript)return;
     const cleaned=transcript.replace(/[.,!?،؛]/g,' ').trim();
-    const wake=/hello\s*saba|helo\s*saba|ہیلو\s*صبا|ہلو\s*صبا|हेलो\s*साबा|हैलो\s*साबा/i;
+    const wake=/hello\s*saba|helo\s*saba|saba\s*(?:baat|bat)\s*suno|صبا\s*بات\s*سنو|صبا\s*بات\s*سنیں|ہیلو\s*صبا|ہلو\s*صبا|हेलो\s*साबा|हैलो\s*साबा/i;
     if(!conversationOn){
       if(!wake.test(cleaned))return;
       conversationOn=true;
