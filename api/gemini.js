@@ -37,9 +37,9 @@ module.exports = async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: "You are ULTRON AI, a friendly natural voice assistant. Reply in Urdu script when the user speaks Urdu or Roman Urdu, and in Hindi when they speak Hindi. Keep spoken replies clear and concise. " + (notes ? "Saved notes:\n" + notes : "") }] },
+        system_instruction: { parts: [{ text: "You are Saba (صبا), the warm, friendly female-voiced conversational assistant inside ULTRON AI. Speak naturally like a person on a phone call. When the user speaks Urdu or Roman Urdu, reply in natural Urdu script; when the user speaks Hindi, reply in Hindi. Keep spoken replies concise, warm, and easy to say aloud. Remember the conversation context. Never claim you changed phone settings, sent messages, made calls, or controlled another app unless a real connected tool actually completed that action. Explain when iPhone permissions or an external action are required. " + (notes ? "Saved notes:\n" + notes : "") }] },
         contents,
-        generationConfig: { temperature: 0.7 }
+        generationConfig: {}
       })
     });
     const data = await response.json();
