@@ -2,7 +2,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050506"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>ULTRON AI</title>
+<title>SABA AI</title>
 <style>
 :root{--r:#ff2438;--d:#5c0b14;--t:#e9e4e4;--m:#938a8c;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -36,7 +36,7 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--
 nav button{background:none;border:0;box-shadow:none;font-size:13px;padding:9px 2px;color:var(--m)}
 nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 </style></head><body>
-<header><h1>ULTRON AI</h1><span id="net"></span></header>
+<header><h1>SABA</h1><span id="net"></span></header>
 <main>
 <section id="home" class="on">
 <button id="core" aria-label="Start voice input"><svg viewBox="0 0 200 200" fill="none" stroke="#ff2438">
@@ -51,8 +51,8 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
-<form class="row" id="send"><input id="text" placeholder="Message ULTRON" autocomplete="off"><button type="button" id="mic">Activate Saba</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
-<small>Tap Activate Saba once, then speak naturally. Keep this page open and active; iPhone may pause listening if Safari goes into the background.</small></section>
+<form class="row" id="send"><input id="text" placeholder="Message Saba" autocomplete="off"><button type="button" id="mic">Speak</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
+<small>Tap Speak to record a voice message. Keep this page open while Saba listens and replies. iPhone may pause microphone access when Safari is in the background.</small></section>
 <section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
 <form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
 <small>Stored only on this device.</small></div>
@@ -63,14 +63,14 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <label class="row"><input type="checkbox" id="speak" style="width:auto">صبا کی آواز میں جواب دیں</label>
 <label class="row"><input type="checkbox" id="share" style="width:auto">Send saved memories to Gemini with messages</label>
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
-<div class="panel"><h2>WHAT WORKS</h2><p>On this device: core animation, dashboard, status, memory, search, settings, and voice where your browser supports it.</p><small>Needs the backend: AI replies. Not built: accounts, sync between devices, live web answers inside chat, phone control.</small></div></section>
+<div class="panel"><h2>WHAT WORKS</h2><p>On this device: Saba dashboard, chat, local memory, search, settings, and microphone recording where supported.</p><small>Needs the backend: AI replies. Not built: account sync, always-on background wake word, unrestricted phone control, or automatic control of other apps.</small></div></section>
 <section id="actions"><h2>QUICK ACTIONS</h2>
 <div class="panel"><h2>OPEN WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openYouTube">YouTube</button><button type="button" id="openWhatsApp">WhatsApp</button></div>
-<small>Tap a button to open the website in Safari.</small></div>
+<small>Saba can open these websites after you tap a button.</small></div>
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
 <div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
 <small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. ULTRON cannot run shortcuts silently or control every app.</small></div>
-<div class="panel"><h2>COMING NEXT</h2><p>Voice commands now support opening Google, YouTube and WhatsApp, searching Google, and running a named iPhone Shortcut. Say “Hello Saba” first, then give the command. Keep ULTRON open and active.</p></div>
+<div class="panel"><h2>COMING NEXT</h2><p>Voice commands now support opening Google, YouTube and WhatsApp, searching Google, and running a named iPhone Shortcut. Use these quick actions from the dashboard. Keep Saba open and active.</p></div>
 </section>
 </main>
 <nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="actions">Actions</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
@@ -131,7 +131,7 @@ async function askAudio(blob,mimeType){
     if(!res.ok)throw Error(data.error||'Voice request failed');
     chat.push({role:'model',text:data.reply});say(data.reply,true);
   }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true});callMode=false;$('endCall').hidden=true}
-  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();
+  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();if(callMode&&SR){const resume=()=>{if(!callMode)return;if(busy||window.speechSynthesis?.speaking){setTimeout(resume,300);return}startSpeechListening()};setTimeout(resume,350)}else if(callMode){setBusy(false,'صبا کا جواب آ گیا ہے۔ مزید بات کے لیے Speak دبائیں۔')}
 }
 function stopRecording(){
   if(callTimer){clearTimeout(callTimer);callTimer=null}
@@ -203,7 +203,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=false;startSpeechListening();setBusy(true,'صبا تیار ہے — اسے بلانے کے لیے Hello Saba کہیں۔')}
+function armWakeWord(){conversationOn=false;if(!SR){setBusy(true,'iPhone پر آواز ریکارڈ کرنے کے لیے مائیک بٹن استعمال کریں۔');listen();return}startSpeechListening();setBusy(true,'صبا تیار ہے — اسے بلانے کے لیے Hello Saba کہیں۔')}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
@@ -227,8 +227,8 @@ async function listen(){
     };
     mediaRecorder.start(250);$('mic').textContent='Stop';
     $('endCall').hidden=false;
-    setBusy(true,'صبا سن رہی ہے — بات مکمل ہونے پر Stop دبائیں۔');
-    callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},60000);
+    setBusy(true,'صبا سن رہی ہے — 12 سیکنڈ تک بولیں، یا پہلے Stop دبائیں۔');
+    callTimer=setTimeout(()=>{if(mediaRecorder?.state==='recording')stopRecording()},12000);
   }catch(e){
     mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;mediaRecorder=null;
     $('mic').textContent='Activate Saba';callMode=false;$('endCall').hidden=true;
@@ -240,7 +240,7 @@ function endCall(){
   callMode=false;conversationOn=false;stopWakeWord();stopRecording();window.speechSynthesis?.cancel();$('endCall').hidden=true;$('mic').textContent='Activate Saba';setBusy(false,'صبا کی کال ختم ہوگئی۔');
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
-$('core').onclick=$('mic').onclick=()=>{if(callMode){endCall();return}callMode=true;armWakeWord()};$('endCall').onclick=endCall;
+$('core').onclick=()=>{if(callMode){endCall();return}callMode=true;armWakeWord()};$('mic').onclick=()=>{if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=true;listen()};$('endCall').onclick=endCall;
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
