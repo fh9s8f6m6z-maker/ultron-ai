@@ -36,16 +36,16 @@ nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--
 nav button{background:none;border:0;box-shadow:none;font-size:13px;padding:9px 2px;color:var(--m)}
 nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 </style></head><body>
-<header><h1>SABA</h1><span id="net"></span></header>
+<header><h1>SABA</h1><span id="net">PERSONAL AI</span></header>
 <main>
 <section id="home" class="on">
-<button id="core" aria-label="Start voice input"><svg viewBox="0 0 200 200" fill="none" stroke="#ff2438">
+<button id="core" aria-label="Activate Saba voice assistant"><svg viewBox="0 0 200 200" fill="none" stroke="#ff2438">
 <circle class="a" cx="100" cy="100" r="92" stroke-dasharray="50 12 4 12" stroke-width="2"/>
 <circle class="b" cx="100" cy="100" r="78" stroke-dasharray="90 40" stroke-width="5" opacity=".6"/>
 <path d="M100 40 148 66 140 128 100 164 60 128 52 66Z" fill="#171418" stroke="#777"/>
 <path d="M100 40V70M52 66 82 82M148 66 118 82M60 128 86 118M140 128 114 118M100 164V136" stroke="#555"/>
-<g class="e" style="filter:drop-shadow(0 0 8px #ff2438)"><circle cx="100" cy="100" r="20" fill="#ff2438"/><circle cx="100" cy="100" r="7" fill="#fff"/></g></svg></button>
-<p id="state">Activate Saba once, then speak naturally</p>
+<g class="e" style="filter:drop-shadow(0 0 8px #ff2438)"><circle cx="100" cy="100" r="23" fill="#ff2438"/><text x="100" y="109" text-anchor="middle" font-size="28" font-weight="800" fill="#fff" stroke="none">S</text></g></svg></button>
+<p id="state">Tap Saba to begin a voice session</p>
 <div class="panel"><h2>DASHBOARD</h2><ul>
 <li>Messages <b id="nMsg"></b></li><li>Saved memories <b id="nMem"></b></li><li>Local time <b id="clock"></b></li></ul></div>
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
@@ -69,11 +69,11 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <small>Saba can open these websites after you tap a button.</small></div>
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
 <div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
-<small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. ULTRON cannot run shortcuts silently or control every app.</small></div>
+<small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. Saba cannot run shortcuts silently or control every app.</small></div>
 <div class="panel"><h2>COMING NEXT</h2><p>Voice commands now support opening Google, YouTube and WhatsApp, searching Google, and running a named iPhone Shortcut. Use these quick actions from the dashboard. Keep Saba open and active.</p></div>
 </section>
 </main>
-<nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="actions">Actions</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
+<nav><button data-v="home" class="on">Saba</button><button data-v="chat">Chat</button><button data-v="actions">Actions</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
 <script>
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
