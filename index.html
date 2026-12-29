@@ -59,7 +59,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <h2>SEARCH</h2><div class="panel"><form id="find"><input id="q" type="search" placeholder="Search memory and chat"><div class="row"><button>Search here</button><button type="button" id="web">Search Google</button></div></form><ul id="hits"></ul></div></section>
 <section id="settings"><h2>SETTINGS</h2><div class="panel">
 <label>Backend access code<input id="code" type="password"></label>
-<label>Voice language<select id="lang"><option value="en-US">English</option><option value="ur-PK">Urdu</option></select></label>
+<label>Voice language<select id="lang"><option value="hi-IN">Hindi</option><option value="ur-PK">Urdu</option><option value="en-US">English</option></select></label>
 <label class="row"><input type="checkbox" id="speak" style="width:auto">Read replies aloud</label>
 <label class="row"><input type="checkbox" id="share" style="width:auto">Send saved memories to Gemini with messages</label>
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
@@ -70,7 +70,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'en-US',speak:false,share:false}),backend='Not tested',busy=false,armed=false,recognition=null,voiceText='';
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'hi-IN',speak:false,share:false}),backend='Not tested',busy=false,armed=false,recognition=null,voiceText='';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -95,69 +95,53 @@ chat.push({role:'model',text:data.reply});say(data.reply)
 }catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
 function listen(){
-  if(!SR){
-    show('chat');
-    setBusy(false,'اس براؤزر میں وائس سننے کی سہولت دستیاب نہیں۔ Safari میں کھول کر دیکھیں۔');
+  if(!SR){show('chat');setBusy(false,'iPhone پر Safari میں کھول کر آزمائیں۔');return}
+  if(busy)return;
+  if(armed){
+    armed=false;
+    $('mic').textContent='Speak';
+    setBusy(true,'آپ کی بات مکمل ہو رہی ہے...');
+    try{if(recognition)recognition.stop()}catch(e){}
     return;
   }
-  if(busy) return;
-  if(armed && recognition){
-    $('mic').textContent='Speak';
-    $('state').textContent='آپ کی بات مکمل ہو رہی ہے...';
-    try{recognition.stop()}catch(e){}
-    return;
-  }
-  voiceText='';
-  armed=true;
-  recognition=new SR();
-  recognition.lang=cfg.lang;
-  recognition.continuous=true;
-  recognition.interimResults=true;
-  show('chat');
-  $('mic').textContent='Stop';
-  setBusy(true,'مائیک کھل گیا — اب بولیں...');
-  recognition.onstart=()=>setBusy(true,'سن رہا ہوں — اب بولیں...');
-  recognition.onaudiostart=()=>setBusy(true,'آواز سن رہا ہوں...');
-  recognition.onspeechstart=()=>setBusy(true,'آپ کی آواز مل گئی...');
-  recognition.onresult=e=>{
-    let interim='';
-    for(let i=e.resultIndex;i<e.results.length;i++){
-      const part=e.results[i][0]?.transcript||'';
-      if(e.results[i].isFinal) voiceText+=part+' ';
-      else interim+=part;
+  voiceText='';armed=true;show('chat');$('mic').textContent='Stop';
+  setBusy(true,'ULTRON سن رہا ہے — اب بولیں...');
+  function startRecognition(){
+    if(!armed)return;
+    const r=new SR();recognition=r;
+    r.lang=cfg.lang||'hi-IN';r.continuous=true;r.interimResults=true;
+    r.onstart=()=>{if(armed)setBusy(true,'سن رہا ہوں — بات جاری رکھیں...')};
+    r.onresult=e=>{
+      let interim='';
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        const part=e.results[i][0]?.transcript||'';
+        if(e.results[i].isFinal)voiceText+=part+' ';else interim+=part;
+      }
+      const preview=(voiceText+interim).trim();
+      if(preview)$('state').textContent='سمجھا گیا: '+preview;
+    };
+    r.onerror=e=>{
+      if(armed&&(e.error==='no-speech'||e.error==='aborted'))return;
+      armed=false;recognition=null;$('mic').textContent='Speak';
+      setBusy(false,'وائس ایرر: '+e.error+'۔ Settings میں زبان چیک کریں۔');
+    };
+    r.onend=()=>{
+      if(recognition!==r)return;
+      recognition=null;
+      if(armed){setBusy(true,'سننا دوبارہ شروع کر رہا ہوں...');startRecognition();return}
+      $('mic').textContent='Speak';
+      const spoken=voiceText.trim();
+      if(spoken){
+        cfg.speak=true;save('u_cfg',cfg);$('speak').checked=true;
+        setBusy(false,'آپ کی بات موصول ہوگئی، جواب تیار ہو رہا ہے...');ask(spoken);
+      }else setBusy(false,'الفاظ نہیں ملے۔ Hindi منتخب کر کے دوبارہ بولیں۔');
+    };
+    try{r.start()}catch(err){
+      armed=false;recognition=null;$('mic').textContent='Speak';
+      setBusy(false,'مائیک شروع نہیں ہوا۔ دوبارہ کوشش کریں۔');
     }
-    const shown=(voiceText+interim).trim();
-    $('state').textContent=shown ? 'سنا گیا: '+shown : 'آواز سن رہا ہوں...';
-  };
-  recognition.onnomatch=()=>setBusy(true,'آواز واضح نہیں ہوئی۔ قریب سے اور آہستہ بولیں۔');
-  recognition.onerror=e=>{
-    armed=false;
-    recognition=null;
-    $('mic').textContent='Speak';
-    setBusy(false,'مائیک/وائس ایرر: '+e.error+'۔ دوبارہ کوشش کریں۔');
-  };
-  recognition.onend=()=>{
-    armed=false;
-    recognition=null;
-    $('mic').textContent='Speak';
-    const spoken=voiceText.trim();
-    if(spoken){
-      cfg.speak=true;
-      save('u_cfg',cfg);
-      $('speak').checked=true;
-      setBusy(false,'آپ کی بات موصول ہوگئی، جواب تیار ہو رہا ہے...');
-      ask(spoken);
-    }else{
-      setBusy(false,'کوئی الفاظ موصول نہیں ہوئے۔ اگر Stop دبایا تھا تو دوبارہ Speak دبائیں اور بولتے وقت مائیک اجازت دیں۔');
-    }
-  };
-  try{recognition.start()}
-  catch(e){
-    armed=false;
-    recognition=null;
-    $('mic').textContent='Speak';
-    setBusy(false,'وائس شروع نہیں ہوئی: '+e.message);
   }
+  startRecognition();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=$('mic').onclick=listen;
