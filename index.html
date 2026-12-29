@@ -32,7 +32,7 @@ input,select{width:100%}
 .me{border-left:0;border-right:2px solid #777;margin-left:36px}
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14;list-style:none;overflow-wrap:anywhere}
 small{color:var(--m);display:block;margin-top:8px}
-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--d);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--d);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
 nav button{background:none;border:0;box-shadow:none;font-size:13px;padding:9px 2px;color:var(--m)}
 nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 </style></head><body>
@@ -64,8 +64,16 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <label class="row"><input type="checkbox" id="share" style="width:auto">Send saved memories to Gemini with messages</label>
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
 <div class="panel"><h2>WHAT WORKS</h2><p>On this device: core animation, dashboard, status, memory, search, settings, and voice where your browser supports it.</p><small>Needs the backend: AI replies. Not built: accounts, sync between devices, live web answers inside chat, phone control.</small></div></section>
+<section id="actions"><h2>QUICK ACTIONS</h2>
+<div class="panel"><h2>OPEN WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openYouTube">YouTube</button><button type="button" id="openWhatsApp">WhatsApp</button></div>
+<small>Tap a button to open the website in Safari.</small></div>
+<div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
+<div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
+<small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. ULTRON cannot run shortcuts silently or control every app.</small></div>
+<div class="panel"><h2>COMING NEXT</h2><p>We will connect voice commands to these actions in a later step, after testing that the buttons work on your iPhone.</p></div>
+</section>
 </main>
-<nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
+<nav><button data-v="home" class="on">Core</button><button data-v="chat">Chat</button><button data-v="actions">Actions</button><button data-v="memory">Memory</button><button data-v="settings">Settings</button></nav>
 <script>
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -213,6 +221,14 @@ $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
 $('web').onclick=()=>{const q=$('q').value.trim();if(q)open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank')};
+$('openGoogle').onclick=()=>window.open('https://www.google.com/','_blank','noopener');
+$('openYouTube').onclick=()=>window.open('https://www.youtube.com/','_blank','noopener');
+$('openWhatsApp').onclick=()=>window.open('https://web.whatsapp.com/','_blank','noopener');
+$('runShortcut').onclick=()=>{
+  const name=$('shortcutName').value.trim();
+  if(!name){$('shortcutName').focus();setBusy(false,'پہلے اپنے Shortcut کا نام لکھیں۔');return}
+  window.location.href='shortcuts://run-shortcut?name='+encodeURIComponent(name);
+};
 for(const k of ['code','lang','speak','share']){const i=$(k),p=i.type==='checkbox'?'checked':'value';i[p]=cfg[k];i.onchange=()=>{cfg[k]=i[p];save('u_cfg',cfg)}}
 $('wipe').onclick=()=>{if(confirm('Erase all chat and memories on this device?')){chat=[];mems=[];save('u_chat',chat);save('u_mem',mems);render()}};
 $('check').onclick=async()=>{backend='Testing';render();try{const r=await fetch(API,{headers:{'x-access-code':cfg.code}});const d=await r.json();backend=r.ok?'Configured':d.error}catch{backend='Not reachable'}render()};
