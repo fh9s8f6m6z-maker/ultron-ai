@@ -180,7 +180,7 @@ function startSpeechListening(){
   catch(e){wakeActive=false;callMode=false;$('mic').textContent='Activate Saba';$('endCall').hidden=true;setBusy(false,'آواز سننے کا عمل شروع نہیں ہو سکا۔ دوبارہ Activate کریں۔')}
 }
 function performVoiceCommand(raw){
-  const t=raw.toLowerCase().trim().replace(/[.,!?،؛]/g,' ').replace(/\\s+/g,' ');
+  const t=raw.toLowerCase().trim().replace(/[.,!?،؛]/g,' ').replace(/\s+/g,' ');
   let url=null,reply='';
   const open=(names)=>names.some(x=>t.includes(x));
   if(open(['open google','google kholo','گوگل کھولو','گوگل کھول دو','گوگل اوپن کرو','open گوگل'])){
@@ -190,11 +190,11 @@ function performVoiceCommand(raw){
   }else if(open(['open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ کھول دو','واٹس ایپ اوپن کرو'])){
     url='https://wa.me/';reply='واٹس ایپ کھول رہی ہوں۔';
   }else{
-    const patterns=[/^(?:search google for|google par|google pe|گوگل پر)\\s+(.+?)(?:\\s+(?:search karo|سرچ کرو|تلاش کرو))?$/i,/^(.+?)\\s+(?:google par search karo|گوگل پر سرچ کرو|سرچ کرو)$/i];
+    const patterns=[/^(?:search google for|google par|google pe|گوگل پر)\s+(.+?)(?:\s+(?:search karo|سرچ کرو|تلاش کرو))?$/i,/^(.+?)\s+(?:google par search karo|گوگل پر سرچ کرو|سرچ کرو)$/i];
     for(const p of patterns){const m=t.match(p);if(m&&m[1]){url='https://www.google.com/search?q='+encodeURIComponent(m[1].trim());reply='گوگل پر تلاش کر رہی ہوں: '+m[1].trim();break}}
   }
   if(!url){
-    const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\\s+(.+)$/i);
+    const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\s+(.+)$/i);
     if(sm){const name=sm[1].trim();url='shortcuts://run-shortcut?name='+encodeURIComponent(name);reply='iPhone Shortcut چلانے کی درخواست بھیج رہی ہوں: '+name}
   }
   if(!url)return false;
