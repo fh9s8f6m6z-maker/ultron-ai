@@ -2,52 +2,77 @@ module.exports = async function handler(req, res) {
   const key = process.env.GEMINI_API_KEY;
   const code = process.env.APP_ACCESS_CODE;
 
+  if (req.method === "GET") {
+    if (!key || !code) return res.status(500).json({ ok: false, error: "Server variables missing" });
+    if (req.headers["x-access-code"] !== code) return res.status(401).json({ ok: false, error: "Wrong access code" });
+    return res.status(200).json({ ok: true, model: "gemini-3.5-flash-lite" });
+  }
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!key || !code) return res.status(500).json({ error: "Server variables missing" });
   if (req.headers["x-access-code"] !== code) return res.status(401).json({ error: "Wrong access code" });
-  if (req.method === "GET") return res.status(200).json({ ok: true });
-  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
-  const body = req.body || {};
+  const body = req.body && typeof req.body === "object" ? req.body : {};
   const audio = body.audio && typeof body.audio.data === "string" ? body.audio : null;
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
-  if (!messages.length && !audio) return res.status(400).json({ error: "No message or audio" });
-
-  const notes = Array.isArray(body.memories) ? body.memories.join("\n").slice(0, 3000) : "";
   const contents = messages.map(m => ({
     role: m.role === "model" ? "model" : "user",
     parts: [{ text: String(m.text || "").slice(0, 4000) }]
   }));
-
   if (audio) {
-    if (audio.data.length > 3500000) return res.status(413).json({ error: "Audio is too large. Please speak for a shorter time." });
-    const mimeType = String(audio.mimeType || "audio/mp4").split(";")[0];
-    const supported = ["audio/mp4","audio/m4a","audio/webm","audio/ogg","audio/wav","audio/mpeg","audio/aac"];
-    if (!supported.includes(mimeType)) return res.status(400).json({ error: "Unsupported microphone audio format: " + mimeType });
+    if (audio.data.length > 3500000) return res.status(413).json({ error: "آواز بہت لمبی ہے۔ مختصر بول کر دوبارہ کوشش کریں۔" });
+    const mimeType = String(audio.mimeType || "audio/mp4").split(";")[0].toLowerCase();
+    const supported = ["audio/mp4", "audio/m4a", "audio/webm", "audio/ogg", "audio/wav", "audio/mpeg", "audio/aac"];
+    if (!supported.includes(mimeType)) return res.status(400).json({ error: "Unsupported audio format: " + mimeType });
     const audioPart = { inline_data: { mime_type: mimeType, data: audio.data } };
-    const prompt = "Listen to the user's spoken audio. Understand the language they speak, including Urdu, Hindi, or Roman Urdu. Reply naturally and conversationally in the same language. Do not merely transcribe; answer what they said.";
-    if (contents.length && contents[contents.length - 1].role === "user") {
-      contents[contents.length - 1].parts.push({ text: prompt }, audioPart);
-    } else {
-      contents.push({ role: "user", parts: [{ text: prompt }, audioPart] });
-    }
+    const prompt = "Listen carefully to the user's spoken audio in Urdu, Hindi, Roman Urdu, or English. Understand the meaning and respond conversationally; do not only transcribe. Reply in the same language. If the user speaks Urdu or Roman Urdu, write the answer in natural Urdu script.";
+    const last = contents[contents.length - 1];
+    if (last && last.role === "user") last.parts.push({ text: prompt }, audioPart);
+    else contents.push({ role: "user", parts: [{ text: prompt }, audioPart] });
   }
+  if (!contents.length) return res.status(400).json({ error: "No message or audio was provided." });
+
+  const notes = Array.isArray(body.memories) ? body.memories.map(String).join("\n").slice(0, 3000) : "";
+  const system = [
+    "You are Saba (صبا), a capable, warm, natural conversational personal AI inspired by a futuristic JARVIS-style assistant.",
+    "Speak naturally, clearly, confidently, and helpfully. Be concise when the user is speaking by voice, but give full explanations when asked.",
+    "Reply in the user's language. For Urdu or Roman Urdu, use natural Urdu script; for Hindi, use Hindi; for English, use English.",
+    "Be honest about capabilities. Never claim to have opened an app, changed an iPhone setting, sent a message, made a call, or completed an action unless the app actually performed it. Explain when an iPhone Shortcut or user permission is required.",
+    "Remember the conversation context in the supplied messages. Do not invent personal facts.",
+    notes ? "User's saved notes:\n" + notes : ""
+  ].filter(Boolean).join("\n\n");
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: "You are Saba (صبا), the warm, friendly female-voiced conversational assistant inside SABA AI. Speak naturally like a person on a phone call. When the user speaks Urdu or Roman Urdu, reply in natural Urdu script; when the user speaks Hindi, reply in Hindi. Keep spoken replies concise, warm, and easy to say aloud. Remember the conversation context. Never claim you changed phone settings, sent messages, made calls, or controlled another app unless a real connected tool actually completed that action. Explain when iPhone permissions or an external action are required. " + (notes ? "Saved notes:\n" + notes : "") }] },
-        contents,
-        generationConfig: {}
-      })
-    });
-    const data = await response.json();
-    if (!response.ok) return res.status(502).json({ error: data.error?.message || "Gemini error" });
-    const reply = (data.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("");
-    if (!reply) return res.status(502).json({ error: "No AI response" });
-    return res.status(200).json({ reply });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
+    let response;
+    try {
+      response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        signal: controller.signal,
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: system }] },
+          contents,
+          generationConfig: { temperature: 0.7, topP: 0.9, maxOutputTokens: 700 }
+        })
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = data.error?.message || "Gemini API request failed";
+      return res.status(502).json({ error: message, upstreamStatus: response.status });
+    }
+    const reply = (data.candidates?.[0]?.content?.parts || [])
+      .filter(p => p.text && !p.thought)
+      .map(p => p.text)
+      .join("")
+      .trim();
+    if (!reply) return res.status(502).json({ error: "Gemini returned no text. Please try again." });
+    return res.status(200).json({ reply, model: "gemini-3.5-flash-lite" });
   } catch (error) {
-    return res.status(502).json({ error: "Could not reach Gemini" });
+    const message = error.name === "AbortError" ? "Gemini took too long to respond. Try again." : "Could not reach Gemini. Check the API key and network.";
+    return res.status(502).json({ error: message });
   }
 };
