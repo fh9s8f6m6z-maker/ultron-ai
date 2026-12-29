@@ -69,7 +69,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'en-US',speak:false,share:false}),backend='Not tested',busy=false,armed=false;
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'en-US',speak:false,share:false}),backend='Not tested',busy=false,armed=false,recognition=null,voiceText='';
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
 function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
@@ -94,6 +94,67 @@ chat.push({role:'model',text:data.reply});say(data.reply)
 }catch(e){chat.push({role:'model',text:'Not sent: '+e.message,err:true})}
 chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild.scrollIntoView()}
 function listen(){
+  if(!SR){
+    show('chat');
+    alert('Voice input is not supported. Open in Safari.');
+    return;
+  }
+
+  if(busy) return;
+
+  if(armed && recognition){
+    $('mic').textContent='Speak';
+    setBusy(true,'آپ کی بات مکمل ہو رہی ہے...');
+    recognition.stop();
+    return;
+  }
+
+  armed=true;
+  voiceText='';
+  recognition=new SR();
+  recognition.lang=cfg.lang;
+  recognition.continuous=true;
+  recognition.interimResults=true;
+
+  $('mic').textContent='Stop';
+  setBusy(true,'سن رہا ہوں — بات مکمل ہو تو دوبارہ دبائیں');
+
+  recognition.onresult=e=>{
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal) voiceText+=e.results[i][0].transcript+' ';
+    }
+    $('state').textContent='سن رہا ہوں — ختم کرنے کے لیے Stop دبائیں';
+  };
+
+  recognition.onerror=e=>{
+    armed=false;
+    recognition=null;
+    $('mic').textContent='Speak';
+    setBusy(false,'مائیک مسئلہ: '+e.error);
+  };
+
+  recognition.onend=()=>{
+    armed=false;
+    recognition=null;
+    $('mic').textContent='Speak';
+    const spoken=voiceText.trim();
+    if(spoken){
+      setBusy(false,'آپ کی بات موصول ہوگئی، جواب تیار ہو رہا ہے...');
+      ask(spoken);
+    }else{
+      setBusy(false,'کوئی آواز موصول نہیں ہوئی۔ دوبارہ مائیک دبائیں۔');
+    }
+  };
+
+  try{
+    recognition.start();
+  }catch(e){
+    armed=false;
+    recognition=null;
+    $('mic').textContent='Speak';
+    setBusy(false,'مائیک دوبارہ دبائیں');
+  }
+}
   if(!SR){
     show('chat');
     alert('Voice input is not supported. Open in Safari.');
