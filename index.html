@@ -71,6 +71,13 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>OPEN APPS & WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openWhatsApp">WhatsApp</button><button type="button" id="openInstagram">Instagram</button><button type="button" id="openFacebook">Facebook</button><button type="button" id="openSnapchat">Snapchat</button><button type="button" id="openYouTube">YouTube</button></div>
 <small>Saba can open these websites after you tap a button.</small></div>
 <div class="panel"><h2>YOUTUBE SEARCH</h2><label>Search videos<input id="ytQuery" placeholder="e.g. Urdu poetry, tutorials"></label><div class="row"><button type="button" id="ytSearch">Search YouTube</button><button type="button" id="openYouTube">Open YouTube</button></div><small>Search opens YouTube results. SABA can discuss a video when you share its link or describe it.</small></div>
+<div class="panel"><h2>IPHONE SYSTEM HUB</h2>
+<p>یہاں سے iPhone کے اپنے Shortcuts چلائیں۔ پہلے Apple Shortcuts میں نیچے دیے گئے ناموں کے shortcuts بنائیں؛ پھر SABA انہیں کھولے گی۔</p>
+<div class="row"><button type="button" id="openShortcutsApp">Open Apple Shortcuts</button></div>
+<div class="row"><button type="button" data-sys-shortcut="SABA - Open Settings">Settings</button><button type="button" data-sys-shortcut="SABA - Wi-Fi">Wi-Fi</button><button type="button" data-sys-shortcut="SABA - Bluetooth">Bluetooth</button><button type="button" data-sys-shortcut="SABA - Focus">Focus</button><button type="button" data-sys-shortcut="SABA - Brightness">Brightness</button><button type="button" data-sys-shortcut="SABA - Volume">Volume</button><button type="button" data-sys-shortcut="SABA - Low Power Mode">Low Power</button></div>
+<label>Custom Shortcut name<input id="systemShortcutName" placeholder="اپنے Shortcut کا بالکل درست نام لکھیں"></label>
+<div class="row"><button type="button" id="runSystemShortcut">Run this Shortcut</button></div>
+<small>یہ بٹن Apple Shortcuts میں پہلے سے بنے ہوئے shortcut کو چلاتے ہیں۔ SABA خود Wi‑Fi/Bluetooth جیسے iOS کنٹرولز کو براہِ راست نہیں بدل سکتی۔ کچھ actions کے لیے iPhone اجازت یا تصدیق مانگ سکتا ہے۔</small></div>
 <div class="panel"><h2>MESSAGE READER & REPLY</h2>
 <p>دوسری ایپ سے میسج کا متن Copy کرکے یہاں Paste کریں۔ SABA اسے پڑھ کر جواب تیار کرے گی۔</p>
 <label>Message from<input id="messageSource" type="text" placeholder="WhatsApp / Instagram / Facebook / Snapchat / YouTube"></label>
@@ -377,6 +384,10 @@ $('openWhatsApp').onclick=()=>window.open('https://web.whatsapp.com/','_blank','
 $('openInstagram').onclick=()=>window.location.href='instagram://app';
 $('openFacebook').onclick=()=>window.location.href='fb://';
 $('openSnapchat').onclick=()=>window.location.href='snapchat://';
+$('openShortcutsApp').onclick=()=>{window.location.href='shortcuts://'};
+function launchSystemShortcut(name){window.location.href='shortcuts://run-shortcut?name='+encodeURIComponent(name)}
+document.querySelectorAll('[data-sys-shortcut]').forEach(b=>b.onclick=()=>launchSystemShortcut(b.dataset.sysShortcut));
+$('runSystemShortcut').onclick=()=>{const name=$('systemShortcutName').value.trim();if(!name){$('systemShortcutName').focus();setBusy(false,'Shortcut کا نام لکھیں۔');return}launchSystemShortcut(name)};
 $('readIncoming').onclick=()=>{const t=$('incomingMessage').value.trim();if(!t){setBusy(false,'پہلے میسج Paste کریں۔');return}enableVoice();say(t);};
 $('draftReply').onclick=async()=>{const t=$('incomingMessage').value.trim();if(!t){setBusy(false,'پہلے میسج Paste کریں۔');return}const src=$('messageSource').value.trim()||'message';const before=chat.length;await ask('You are helping me reply to a message received on '+src+'. Read this message and write a natural, concise reply in my usual language. Output only the reply text, without explanations or quotation marks. Message: '+t);const last=[...chat].reverse().find(m=>m.role==='model'&&!m.err);if(last)$('replyDraft').value=last.text;};
 $('copyReply').onclick=()=>{const t=$('replyDraft').value.trim();if(!t){setBusy(false,'ابھی جواب تیار نہیں ہوا۔');return}if(navigator.clipboard?.writeText){navigator.clipboard.writeText(t).then(()=>setBusy(false,'جواب Copy ہوگیا۔')).catch(()=>setBusy(false,'Copy نہیں ہوا؛ جواب کو دباکر Copy کریں۔'))}else setBusy(false,'جواب کو دباکر Copy کریں۔')};
