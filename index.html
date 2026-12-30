@@ -68,7 +68,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
 <div class="panel"><h2>WHAT WORKS</h2><p>On this device: Saba dashboard, chat, local memory, search, settings, and microphone recording where supported.</p><small>Needs the backend: AI replies. Not built: account sync, always-on background wake word, unrestricted phone control, or automatic control of other apps.</small></div></section>
 <section id="actions"><h2>QUICK ACTIONS</h2>
-<div class="panel"><h2>OPEN WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openWhatsApp">WhatsApp</button></div>
+<div class="panel"><h2>OPEN APPS & WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openWhatsApp">WhatsApp</button><button type="button" id="openInstagram">Instagram</button><button type="button" id="openFacebook">Facebook</button><button type="button" id="openSnapchat">Snapchat</button><button type="button" id="openYouTube">YouTube</button></div>
 <small>Saba can open these websites after you tap a button.</small></div>
 <div class="panel"><h2>YOUTUBE SEARCH</h2><label>Search videos<input id="ytQuery" placeholder="e.g. Urdu poetry, tutorials"></label><div class="row"><button type="button" id="ytSearch">Search YouTube</button><button type="button" id="openYouTube">Open YouTube</button></div><small>Search opens YouTube results. SABA can discuss a video when you share its link or describe it.</small></div>
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
@@ -262,7 +262,7 @@ function startSpeechListening(){
     const transcript=Array.from(e.results).map(x=>x[0]?.transcript||'').join(' ').trim();
     if(!transcript)return;
     const cleaned=transcript.replace(/[.,!?،؛]/g,' ').trim();
-    const wake=/hello\s*saba|helo\s*saba|saba\s*(?:baat|bat)\s*suno|صبا\s*بات\s*سنو|صبا\s*بات\s*سنیں|ہیلو\s*صبا|ہلو\s*صبا|हेलो\s*साबा|हैलो\s*साबा/i;
+    const wake=/hello\s*saba|helo\s*saba|saba\s*(?:baat|bat)\s*suno|^saba\b|^صبا\b|^साबा\b|صبا\s*بات\s*سنو|صبا\s*بات\s*سنیں|ہیلو\s*صبا|ہلو\s*صبا|हेलो\s*साबा|हैलो\s*साबा/i;
     if(!conversationOn){
       if(!wake.test(cleaned))return;
       conversationOn=true;
@@ -366,6 +366,9 @@ $('web').onclick=()=>{const q=$('q').value.trim();if(q)open('https://www.google.
 $('openGoogle').onclick=()=>window.open('https://www.google.com/','_blank','noopener');
 $('openYouTube').onclick=()=>window.open('https://www.youtube.com/','_blank','noopener');
 $('openWhatsApp').onclick=()=>window.open('https://web.whatsapp.com/','_blank','noopener');
+$('openInstagram').onclick=()=>window.location.href='instagram://app';
+$('openFacebook').onclick=()=>window.location.href='fb://';
+$('openSnapchat').onclick=()=>window.location.href='snapchat://';
 $('runShortcut').onclick=()=>{
   const name=$('shortcutName').value.trim();
   if(!name){$('shortcutName').focus();setBusy(false,'پہلے اپنے Shortcut کا نام لکھیں۔');return}
