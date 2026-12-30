@@ -13,6 +13,7 @@ module.exports = async function handler(req, res) {
 
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const audio = body.audio && typeof body.audio.data === "string" ? body.audio : null;
+  const image = body.image && typeof body.image.data === "string" ? body.image : null;
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
   const contents = messages.map(m => ({
     role: m.role === "model" ? "model" : "user",
@@ -29,7 +30,17 @@ module.exports = async function handler(req, res) {
     if (last && last.role === "user") last.parts.push({ text: prompt }, audioPart);
     else contents.push({ role: "user", parts: [{ text: prompt }, audioPart] });
   }
-  if (!contents.length) return res.status(400).json({ error: "No message or audio was provided." });
+  if (image) {
+    if (image.data.length > 5000000) return res.status(413).json({ error: "تصویر بہت بڑی ہے۔ دوبارہ کوشش کریں۔" });
+    const mimeType = String(image.mimeType || "image/jpeg").split(";")[0].toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return res.status(400).json({ error: "Unsupported image format: " + mimeType });
+    const imagePart = { inline_data: { mime_type: mimeType, data: image.data } };
+    const prompt = "Look carefully at the camera image supplied by the user. Describe only what is visibly supported, and answer the user's question about it. Do not identify people or infer sensitive traits.";
+    const last = contents[contents.length - 1];
+    if (last && last.role === "user") last.parts.push({ text: prompt }, imagePart);
+    else contents.push({ role: "user", parts: [{ text: prompt }, imagePart] });
+  }
+  if (!contents.length) return res.status(400).json({ error: "No message, audio, or image was provided." });
 
   const notes = Array.isArray(body.memories) ? body.memories.map(String).join("\n").slice(0, 3000) : "";
   const system = [
