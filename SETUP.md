@@ -21,6 +21,8 @@ Never place either value in `index.html`, GitHub source, or a public message. Af
 ## What this web app can do
 - Chat with Gemini through the protected `/api/gemini` server endpoint.
 - Send recorded voice messages to Gemini and speak replies using iPhone's available system voices.
+- Preview the iPhone camera and send a fresh image frame with a question or voice message for Gemini vision analysis. Camera permission is required.
+- Search YouTube videos from the Actions screen; SABA can discuss a video when you share its link or describe it.
 - Store chat and saved notes locally in this browser.
 - Open supported websites and launch named iPhone Shortcuts when iOS permits.
 
