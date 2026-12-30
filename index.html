@@ -28,7 +28,7 @@ input,select{width:100%}
 @keyframes s{to{transform:rotate(360deg)}}@keyframes p{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #state{text-align:center;color:var(--m);margin:6px 0 14px}
-#cameraBox{display:none;margin:10px 0;background:#090809;border:1px solid var(--d);padding:8px}#cameraBox.on{display:block}#cameraVideo{width:100%;max-height:300px;object-fit:cover;background:#000;border-radius:4px}#cameraHint{font-size:12px;color:var(--m);margin:5px 0}#mediaStatus{font-size:12px;color:#ff9aa4;margin-top:7px}#galleryInput{display:none}
+#cameraBox{display:none;margin:10px 0;background:#090809;border:1px solid var(--d);padding:8px}#cameraBox.on{display:block}#cameraVideo{width:100%;max-height:300px;object-fit:cover;background:#000;border-radius:4px}#cameraHint{font-size:12px;color:var(--m);margin:5px 0}#mediaStatus{font-size:12px;color:#ff9aa4;margin-top:7px}#galleryInput{display:none}#selectedImagePanel{display:none;margin:10px 0;padding:10px;border:1px solid var(--r);background:#100d10}#selectedImagePanel.on{display:block}#selectedImagePreview{display:block;width:100%;max-height:320px;object-fit:contain;margin:8px auto;border-radius:6px}#log img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin-top:8px;border-radius:8px}
 .msg{padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--r);background:#141114}
 .me{border-left:0;border-right:2px solid #777;margin-left:36px}
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14;list-style:none;overflow-wrap:anywhere}
@@ -52,6 +52,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
+<div id="selectedImagePanel"><b>Selected photo — tell SABA how to edit it</b><img id="selectedImagePreview" alt="Selected photo preview"><p id="selectedImageStatus">Photo ready for editing.</p><div class="row"><button type="button" id="clearSelectedImage">Remove photo</button></div></div>
 <div id="cameraBox"><video id="cameraVideo" autoplay muted playsinline></video><p id="cameraHint">Camera is on. Saba can inspect a fresh frame when you speak or ask a question.</p><div class="row"><button type="button" id="takePhoto">📸 Take Photo</button><button type="button" id="recordVideo">🎥 Record Video</button></div><div class="row"><button type="button" id="snapAsk">Ask about camera</button><button type="button" id="stopCamera">Close camera</button></div><p id="mediaStatus">Camera and microphone permission are requested when you start the camera.</p></div>
 <form class="row" id="send"><input id="text" placeholder="Message Saba" autocomplete="off"><button type="button" id="cameraBtn">Camera</button><button type="button" id="galleryBtn">🖼️ Gallery</button><input id="galleryInput" type="file" accept="image/*,video/*"><button type="button" id="mic">🎙️ Speak</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
 <small>Tap Speak to record a voice message. Keep this page open while Saba listens and replies. iPhone may pause microphone access when Safari is in the background.</small></section>
@@ -81,7 +82,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'ur-PK',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null,cameraStream=null,videoRecorder=null,videoChunks=[];
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'ur-PK',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null,cameraStream=null,videoRecorder=null,videoChunks=[],selectedImage=null;
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
@@ -120,7 +121,7 @@ u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
 async function ask(text,continueCall=false,image=null,video=null){
-if(busy||!text.trim())return;busy=true;show('chat');if(!image&&cameraStream)image=await getCameraImage();
+if(busy||!text.trim())return;busy=true;show('chat');if(selectedImage&&!image&&!video){await editSelectedImage(text,continueCall);return}if(!image&&cameraStream)image=await getCameraImage();
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
 const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
 try{
@@ -197,11 +198,39 @@ async function sendVideoBlob(blob){
 async function chooseGallery(file){
   if(!file)return;
   if(file.type.startsWith('image/')){
-    if(file.size>3000000){setBusy(false,'تصویر بڑی ہے۔ 3 MB سے چھوٹی تصویر منتخب کریں۔');return}
-    const data=await fileToBase64(file);
-    await ask('Please inspect this gallery image and answer my question about it.',false,{mimeType:file.type,data});
+    if(file.size>2500000){setBusy(false,'تصویر بڑی ہے۔ براہِ کرم 2.5 MB سے چھوٹی تصویر منتخب کریں۔');return}
+    try{
+      selectedImage={mimeType:file.type,data:await fileToBase64(file)};
+      $('selectedImagePreview').src='data:'+selectedImage.mimeType+';base64,'+selectedImage.data;
+      $('selectedImagePanel').classList.add('on');
+      $('selectedImageStatus').textContent='Photo selected. Type or say exactly how you want SABA to edit it.';
+      show('chat');$('text').placeholder='مثلاً: اس تصویر کا بیک گراؤنڈ بدل دو…';
+      setBusy(false,'تصویر منتخب ہوگئی۔ اب صبا کو بتائیں کیا ایڈٹ کرنا ہے۔');
+    }catch(e){setBusy(false,'تصویر لوڈ نہیں ہوئی: '+e.message)}
   }else if(file.type.startsWith('video/')) await sendVideoBlob(file);
   else setBusy(false,'صرف تصویر یا ویڈیو منتخب کریں۔');
+}
+async function editSelectedImage(prompt,continueCall=false){
+  const source=selectedImage;
+  if(!source){busy=false;setBusy(false,'پہلے Gallery سے تصویر منتخب کریں۔');return}
+  chat.push({role:'user',text:'🖼️ '+prompt});$('text').value='';render();setBusy(true,'Gemini تصویر ایڈٹ کر رہا ہے…');
+  const wait=el('div','تصویر ایڈٹ ہو رہی ہے…','msg');$('log').append(wait);wait.scrollIntoView();
+  try{
+    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({imageEdit:{image:source,prompt}})});
+    const data=await res.json().catch(()=>({error:'Invalid image editing response'}));
+    if(!res.ok)throw Error(data.error||'Image editing failed');
+    if(!data.editedImage?.data)throw Error(data.reply||'Gemini نے ایڈٹ شدہ تصویر واپس نہیں دی۔');
+    selectedImage=data.editedImage;
+    $('selectedImagePreview').src='data:'+selectedImage.mimeType+';base64,'+selectedImage.data;
+    $('selectedImageStatus').textContent='Edited image ready. You can give another instruction to refine this same image.';
+    const msg=el('div',data.reply||'تصویر ایڈٹ ہوگئی۔','msg');
+    const img=document.createElement('img');img.alt='Edited image';img.src='data:'+selectedImage.mimeType+';base64,'+selectedImage.data;msg.append(img);$('log').append(msg);
+    chat.push({role:'model',text:data.reply||'تصویر ایڈٹ ہوگئی۔'});
+    if(continueCall)say(data.reply||'تصویر ایڈٹ ہوگئی۔',true);
+  }catch(e){
+    const msg='تصویر ایڈٹ نہیں ہو سکی: '+e.message;chat.push({role:'model',text:msg,err:true});$('log').append(el('div',msg,'msg'));if(continueCall)say(msg,true);
+  }
+  chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false,'تصویر تیار ہے۔ مزید تبدیلی کے لیے بولیں یا لکھیں۔');render();$('log').lastChild?.scrollIntoView();
 }
 
 async function getCameraImage(){
@@ -324,6 +353,7 @@ function endCall(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}armWakeWord()};$('mic').onclick=()=>{enableVoice();if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=false;listen()};$('endCall').onclick=endCall;
+$('clearSelectedImage').onclick=()=>{selectedImage=null;$('selectedImagePanel').classList.remove('on');$('selectedImagePreview').removeAttribute('src');$('text').placeholder='Message Saba';setBusy(false,'منتخب تصویر ہٹا دی گئی۔')};
 $('cameraBtn').onclick=startCamera;$('takePhoto').onclick=takePhoto;$('recordVideo').onclick=startVideoRecording;$('galleryBtn').onclick=()=>$('galleryInput').click();$('galleryInput').onchange=e=>{const file=e.target.files&&e.target.files[0];if(file)chooseGallery(file);e.target.value=''};$('stopCamera').onclick=closeCamera;$('snapAsk').onclick=async()=>{const prompt=$('text').value.trim()||'Please describe what you can see through my camera.';const image=await getCameraImage();if(!image){setBusy(false,'پہلے کیمرہ آن کریں اور تصویر تیار ہونے دیں۔');return}ask(prompt,false,image)};
 $('ytSearch').onclick=()=>{const q=$('ytQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener')};
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
