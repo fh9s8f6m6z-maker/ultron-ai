@@ -14,6 +14,7 @@ module.exports = async function handler(req, res) {
   const body = req.body && typeof req.body === "object" ? req.body : {};
   const audio = body.audio && typeof body.audio.data === "string" ? body.audio : null;
   const image = body.image && typeof body.image.data === "string" ? body.image : null;
+  const video = body.video && typeof body.video.data === "string" ? body.video : null;
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
   const contents = messages.map(m => ({
     role: m.role === "model" ? "model" : "user",
@@ -40,7 +41,17 @@ module.exports = async function handler(req, res) {
     if (last && last.role === "user") last.parts.push({ text: prompt }, imagePart);
     else contents.push({ role: "user", parts: [{ text: prompt }, imagePart] });
   }
-  if (!contents.length) return res.status(400).json({ error: "No message, audio, or image was provided." });
+  if (video) {
+    if (video.data.length > 3000000) return res.status(413).json({ error: "ویڈیو بہت بڑی ہے۔ مختصر ویڈیو بھیجیں۔" });
+    const mimeType = String(video.mimeType || "video/mp4").split(";")[0].toLowerCase();
+    if (!["video/mp4", "video/webm", "video/quicktime"].includes(mimeType)) return res.status(400).json({ error: "Unsupported video format: " + mimeType });
+    const videoPart = { inline_data: { mime_type: mimeType, data: video.data } };
+    const prompt = "Watch the user's uploaded video carefully. Describe the visible events and answer their question. Do not identify people or infer sensitive traits.";
+    const last = contents[contents.length - 1];
+    if (last && last.role === "user") last.parts.push({ text: prompt }, videoPart);
+    else contents.push({ role: "user", parts: [{ text: prompt }, videoPart] });
+  }
+  if (!contents.length) return res.status(400).json({ error: "No message, audio, image, or video was provided." });
 
   const notes = Array.isArray(body.memories) ? body.memories.map(String).join("\n").slice(0, 3000) : "";
   const system = [
