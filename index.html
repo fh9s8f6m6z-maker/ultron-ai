@@ -52,10 +52,10 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
-<div id="selectedImagePanel"><b>Selected photo — tell SABA how to edit it</b><img id="selectedImagePreview" alt="Selected photo preview"><p id="selectedImageStatus">Photo ready for editing.</p><div class="row"><button type="button" id="clearSelectedImage">Remove photo</button></div></div>
+<div id="selectedImagePanel"><b>Photo attached — ask SABA about this picture</b><img id="selectedImagePreview" alt="Selected photo preview"><p id="selectedImageStatus">Photo ready. Ask SABA to describe or analyze it. Photo editing is not enabled in free mode.</p><div class="row"><button type="button" id="clearSelectedImage">Remove photo</button></div></div>
 <div id="cameraBox"><video id="cameraVideo" autoplay muted playsinline></video><p id="cameraHint">Camera is on. Saba can inspect a fresh frame when you speak or ask a question.</p><div class="row"><button type="button" id="takePhoto">📸 Take Photo</button><button type="button" id="recordVideo">🎥 Record Video</button></div><div class="row"><button type="button" id="snapAsk">Ask about camera</button><button type="button" id="stopCamera">Close camera</button></div><p id="mediaStatus">Camera and microphone permission are requested when you start the camera.</p></div>
 <form class="row" id="send"><input id="text" placeholder="Message Saba" autocomplete="off"><button type="button" id="cameraBtn">Camera</button><button type="button" id="galleryBtn">🖼️ Gallery</button><input id="galleryInput" type="file" accept="image/*,video/*"><button type="button" id="mic">🎙️ Speak</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
-<small>Tap Speak to record a voice message. Keep this page open while Saba listens and replies. iPhone may pause microphone access when Safari is in the background.</small></section>
+<small>Tap the microphone for a voice message, or tap the SABA core for a hands-free, turn-by-turn voice conversation. Keep this page open while Saba listens and replies. iPhone may pause microphone access when Safari is in the background.</small></section>
 <section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
 <form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
 <small>Stored only on this device.</small></div>
@@ -121,7 +121,7 @@ u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
 async function ask(text,continueCall=false,image=null,video=null){
-if(busy||!text.trim())return;busy=true;show('chat');if(selectedImage&&!image&&!video){await editSelectedImage(text,continueCall);return}if(!image&&cameraStream)image=await getCameraImage();
+if(busy||!text.trim())return;busy=true;show('chat');if(selectedImage&&!image&&!video)image=selectedImage;if(!image&&cameraStream)image=await getCameraImage();
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
 const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
 try{
@@ -140,7 +140,8 @@ async function askAudio(blob,mimeType){
     const reader=new FileReader();
     const base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob)});
     const cameraImage=await getCameraImage();
-    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],audio:{mimeType:mimeType||blob.type||'audio/mp4',data:base64},...(cameraImage?{image:cameraImage}:{})})});
+    const attachedImage=cameraImage||selectedImage;
+    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],audio:{mimeType:mimeType||blob.type||'audio/mp4',data:base64},...(attachedImage?{image:attachedImage}:{})})});
     const data=await res.json().catch(()=>({error:'AI server did not return a valid response'}));
     if(!res.ok)throw Error(data.error||'Voice request failed');
     chat.push({role:'model',text:data.reply});say(data.reply,true);
@@ -174,7 +175,7 @@ function startVideoRecording(){
   if(!window.MediaRecorder){setBusy(false,'اس iPhone browser میں video recording supported نہیں۔');return}
   if(videoRecorder&&videoRecorder.state==='recording'){videoRecorder.stop();return}
   const track=cameraStream.getVideoTracks()[0];
-  const stream=new MediaStream([track]);
+  const stream=new MediaStream(cameraStream.getTracks());
   const mime=['video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
   videoChunks=[];videoRecorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
   videoRecorder.ondataavailable=e=>{if(e.data&&e.data.size)videoChunks.push(e.data)};
@@ -203,8 +204,8 @@ async function chooseGallery(file){
       selectedImage={mimeType:file.type,data:await fileToBase64(file)};
       $('selectedImagePreview').src='data:'+selectedImage.mimeType+';base64,'+selectedImage.data;
       $('selectedImagePanel').classList.add('on');
-      $('selectedImageStatus').textContent='Photo selected. Type or say exactly how you want SABA to edit it.';
-      show('chat');$('text').placeholder='مثلاً: اس تصویر کا بیک گراؤنڈ بدل دو…';
+      $('selectedImageStatus').textContent='Photo attached. Ask SABA to describe, read, or analyze it. Free mode does not generate edited images.';
+      show('chat');$('text').placeholder='اس تصویر کے بارے میں پوچھیں…';
       setBusy(false,'تصویر منتخب ہوگئی۔ اب صبا کو بتائیں کیا ایڈٹ کرنا ہے۔');
     }catch(e){setBusy(false,'تصویر لوڈ نہیں ہوئی: '+e.message)}
   }else if(file.type.startsWith('video/')) await sendVideoBlob(file);
@@ -312,7 +313,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=false;callMode=true;if(!SR){conversationOn=true;setBusy(true,'صبا سن رہی ہے — بولیں، خاموش ہوتے ہی جواب دے گی۔');listen();return}startSpeechListening();setBusy(true,'صبا تیار ہے — “Hello Saba” یا “Saba, بات سنو” کہیں۔')}
+function armWakeWord(){conversationOn=true;callMode=true;if(!SR){setBusy(true,'صبا سن رہی ہے — بات کریں، جواب آواز میں ملے گا۔');listen();return}startSpeechListening();setBusy(true,'صبا سن رہی ہے — بات شروع کریں۔ ختم کرنے کے لیے End call دبائیں۔')}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
