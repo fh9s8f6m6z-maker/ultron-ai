@@ -71,6 +71,14 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>OPEN APPS & WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openWhatsApp">WhatsApp</button><button type="button" id="openInstagram">Instagram</button><button type="button" id="openFacebook">Facebook</button><button type="button" id="openSnapchat">Snapchat</button><button type="button" id="openYouTube">YouTube</button></div>
 <small>Saba can open these websites after you tap a button.</small></div>
 <div class="panel"><h2>YOUTUBE SEARCH</h2><label>Search videos<input id="ytQuery" placeholder="e.g. Urdu poetry, tutorials"></label><div class="row"><button type="button" id="ytSearch">Search YouTube</button><button type="button" id="openYouTube">Open YouTube</button></div><small>Search opens YouTube results. SABA can discuss a video when you share its link or describe it.</small></div>
+<div class="panel"><h2>MESSAGE READER & REPLY</h2>
+<p>دوسری ایپ سے میسج کا متن Copy کرکے یہاں Paste کریں۔ SABA اسے پڑھ کر جواب تیار کرے گی۔</p>
+<label>Message from<input id="messageSource" type="text" placeholder="WhatsApp / Instagram / Facebook / Snapchat / YouTube"></label>
+<label>Message text<textarea id="incomingMessage" rows="4" placeholder="یہاں موصول ہونے والا میسج Paste کریں"></textarea></label>
+<div class="row"><button type="button" id="readIncoming">🔊 Read message</button><button type="button" id="draftReply">Prepare reply</button></div>
+<label>SABA reply<textarea id="replyDraft" rows="4" placeholder="SABA کا تیار کردہ جواب یہاں آئے گا"></textarea></label>
+<div class="row"><button type="button" id="copyReply">Copy reply</button><button type="button" id="openReplyApp">Open selected app</button></div>
+<small>iPhone کی پابندی کے باعث SABA خود دوسری ایپس کے نجی پیغامات نہیں پڑھ سکتی اور نہ ہی خود Send دبا سکتی ہے۔ آپ میسج Paste کریں؛ جواب Copy کرکے متعلقہ ایپ میں خود Send کریں۔ YouTube کے لیے صرف دستیاب notifications/comments کا متن شیئر کریں۔</small></div>
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
 <div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
 <small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. Saba cannot run shortcuts silently or control every app.</small></div>
@@ -369,6 +377,10 @@ $('openWhatsApp').onclick=()=>window.open('https://web.whatsapp.com/','_blank','
 $('openInstagram').onclick=()=>window.location.href='instagram://app';
 $('openFacebook').onclick=()=>window.location.href='fb://';
 $('openSnapchat').onclick=()=>window.location.href='snapchat://';
+$('readIncoming').onclick=()=>{const t=$('incomingMessage').value.trim();if(!t){setBusy(false,'پہلے میسج Paste کریں۔');return}enableVoice();say(t);};
+$('draftReply').onclick=async()=>{const t=$('incomingMessage').value.trim();if(!t){setBusy(false,'پہلے میسج Paste کریں۔');return}const src=$('messageSource').value.trim()||'message';const before=chat.length;await ask('You are helping me reply to a message received on '+src+'. Read this message and write a natural, concise reply in my usual language. Output only the reply text, without explanations or quotation marks. Message: '+t);const last=[...chat].reverse().find(m=>m.role==='model'&&!m.err);if(last)$('replyDraft').value=last.text;};
+$('copyReply').onclick=()=>{const t=$('replyDraft').value.trim();if(!t){setBusy(false,'ابھی جواب تیار نہیں ہوا۔');return}if(navigator.clipboard?.writeText){navigator.clipboard.writeText(t).then(()=>setBusy(false,'جواب Copy ہوگیا۔')).catch(()=>setBusy(false,'Copy نہیں ہوا؛ جواب کو دباکر Copy کریں۔'))}else setBusy(false,'جواب کو دباکر Copy کریں۔')};
+$('openReplyApp').onclick=()=>{const v=$('messageSource').value.toLowerCase();const urls=[['whatsapp','whatsapp://'],['instagram','instagram://app'],['facebook','fb://'],['snapchat','snapchat://'],['youtube','https://www.youtube.com/']];const item=urls.find(x=>v.includes(x[0]));if(item)window.location.href=item[1];else setBusy(false,'Message from میں ایپ کا نام لکھیں: WhatsApp, Instagram, Facebook, Snapchat یا YouTube۔')};
 $('runShortcut').onclick=()=>{
   const name=$('shortcutName').value.trim();
   if(!name){$('shortcutName').focus();setBusy(false,'پہلے اپنے Shortcut کا نام لکھیں۔');return}
