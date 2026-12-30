@@ -120,7 +120,7 @@ u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
 async function ask(text,continueCall=false,image=null){
-if(busy||!text.trim())return;busy=true;show('chat');
+if(busy||!text.trim())return;busy=true;show('chat');if(!image&&cameraStream)image=await getCameraImage();
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
 const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
 try{
