@@ -28,6 +28,7 @@ input,select{width:100%}
 @keyframes s{to{transform:rotate(360deg)}}@keyframes p{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #state{text-align:center;color:var(--m);margin:6px 0 14px}
+#cameraBox{display:none;margin:10px 0;background:#090809;border:1px solid var(--d);padding:8px}#cameraBox.on{display:block}#cameraVideo{width:100%;max-height:300px;object-fit:cover;background:#000;border-radius:4px}#cameraHint{font-size:12px;color:var(--m);margin:5px 0}
 .msg{padding:10px 12px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--r);background:#141114}
 .me{border-left:0;border-right:2px solid #777;margin-left:36px}
 li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #ffffff14;list-style:none;overflow-wrap:anywhere}
@@ -51,7 +52,8 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="panel"><h2>SYSTEM STATUS</h2><ul id="status"></ul><div class="row"><button id="check">Test AI backend</button></div></div>
 </section>
 <section id="chat"><h2>CHAT</h2><div id="log"></div>
-<form class="row" id="send"><input id="text" placeholder="Message Saba" autocomplete="off"><button type="button" id="mic">Speak</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
+<div id="cameraBox"><video id="cameraVideo" autoplay muted playsinline></video><p id="cameraHint">Camera is on. Saba can inspect a fresh frame when you speak or ask a question.</p><div class="row"><button type="button" id="snapAsk">Ask about camera</button><button type="button" id="stopCamera">Close camera</button></div></div>
+<form class="row" id="send"><input id="text" placeholder="Message Saba" autocomplete="off"><button type="button" id="cameraBtn">Camera</button><button type="button" id="mic">Speak</button><button type="button" id="endCall" hidden>End call</button><button>Send</button></form>
 <small>Tap Speak to record a voice message. Keep this page open while Saba listens and replies. iPhone may pause microphone access when Safari is in the background.</small></section>
 <section id="memory"><h2>MEMORY</h2><div class="panel"><ul id="mems"></ul>
 <form class="row" id="addMem"><input id="mem" placeholder="Something to remember"><button>Save</button></form>
@@ -65,8 +67,9 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
 <div class="panel"><h2>WHAT WORKS</h2><p>On this device: Saba dashboard, chat, local memory, search, settings, and microphone recording where supported.</p><small>Needs the backend: AI replies. Not built: account sync, always-on background wake word, unrestricted phone control, or automatic control of other apps.</small></div></section>
 <section id="actions"><h2>QUICK ACTIONS</h2>
-<div class="panel"><h2>OPEN WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openYouTube">YouTube</button><button type="button" id="openWhatsApp">WhatsApp</button></div>
+<div class="panel"><h2>OPEN WEBSITES</h2><div class="row"><button type="button" id="openGoogle">Google</button><button type="button" id="openWhatsApp">WhatsApp</button></div>
 <small>Saba can open these websites after you tap a button.</small></div>
+<div class="panel"><h2>YOUTUBE SEARCH</h2><label>Search videos<input id="ytQuery" placeholder="e.g. Urdu poetry, tutorials"></label><div class="row"><button type="button" id="ytSearch">Search YouTube</button><button type="button" id="openYouTube">Open YouTube</button></div><small>Search opens YouTube results. SABA can discuss a video when you share its link or describe it.</small></div>
 <div class="panel"><h2>RUN IPHONE SHORTCUT</h2><label>Shortcut name<input id="shortcutName" placeholder="e.g. Turn on Focus"></label>
 <div class="row"><button type="button" id="runShortcut">Run Shortcut</button></div>
 <small>Create a shortcut with this exact name in Apple's Shortcuts app. iPhone will ask permission before opening it. Saba cannot run shortcuts silently or control every app.</small></div>
@@ -78,7 +81,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 const $=i=>document.getElementById(i),API='/api/gemini';
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'ur-PK',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null;
+let chat=load('u_chat',[]),mems=load('u_mem',[]),cfg=load('u_cfg',{code:'',lang:'ur-PK',speak:true,share:false}),backend='Not tested',busy=false,callMode=false,mediaRecorder=null,mediaStream=null,callTimer=null,wakeRecognition=null,wakeActive=false,conversationOn=false,recognitionRestart=null,cameraStream=null;
 
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
@@ -116,12 +119,12 @@ if(chosen)u.voice=chosen;
 u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}conversationOn=false;if(SR)startSpeechListening();else listen()};setTimeout(resume,450)}};
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
-async function ask(text,continueCall=false){
+async function ask(text,continueCall=false,image=null){
 if(busy||!text.trim())return;busy=true;show('chat');
 chat.push({role:'user',text});$('text').value='';render();setBusy(true,'Thinking');
 const wait=el('div','Thinking…','msg');$('log').append(wait);wait.scrollIntoView();
 try{
-const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[]})});
+const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],...(image?{image}:{})})});
 const data=await res.json().catch(()=>({error:'Backend not found. Deploy the Netlify function.'}));
 if(!res.ok)throw Error(data.error||'Request failed');
 chat.push({role:'model',text:data.reply});
@@ -135,13 +138,38 @@ async function askAudio(blob,mimeType){
   try{
     const reader=new FileReader();
     const base64=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(blob)});
-    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],audio:{mimeType:mimeType||blob.type||'audio/mp4',data:base64}})});
+    const cameraImage=await getCameraImage();
+    const res=await fetch(API,{method:'POST',headers:{'content-type':'application/json','x-access-code':cfg.code},body:JSON.stringify({messages:chat.filter(m=>!m.err).slice(-12),memories:cfg.share?mems:[],audio:{mimeType:mimeType||blob.type||'audio/mp4',data:base64},...(cameraImage?{image:cameraImage}:{})})});
     const data=await res.json().catch(()=>({error:'AI server did not return a valid response'}));
     if(!res.ok)throw Error(data.error||'Voice request failed');
     chat.push({role:'model',text:data.reply});say(data.reply,true);
   }catch(e){chat.push({role:'model',text:'Voice error: '+e.message,err:true});callMode=false;$('endCall').hidden=true;$('mic').textContent='Activate Saba';}
   chat=chat.slice(-60);save('u_chat',chat);busy=false;setBusy(false);render();$('log').lastChild?.scrollIntoView();if(callMode&&!window.speechSynthesis?.speaking)setBusy(false,'صبا کا جواب آ گیا ہے۔ دوبارہ بولیں۔')
 }
+
+async function startCamera(){
+  if(cameraStream){$('cameraBox').classList.add('on');return}
+  if(!navigator.mediaDevices?.getUserMedia){setBusy(false,'اس براؤزر میں کیمرہ دستیاب نہیں۔ Safari کی اجازت چیک کریں۔');return}
+  try{
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720}},audio:false});
+    $('cameraVideo').srcObject=cameraStream;$('cameraBox').classList.add('on');
+    await $('cameraVideo').play().catch(()=>{});
+    setBusy(false,'کیمرہ آن ہے۔ اب SABA سے بات کریں یا Ask about camera دبائیں۔');
+  }catch(e){cameraStream=null;setBusy(false,e.name==='NotAllowedError'?'کیمرے کی اجازت بند ہے۔ iPhone Settings > Safari > Camera میں Allow کریں۔':'کیمرہ شروع نہیں ہوا: '+e.message)}
+}
+function closeCamera(){
+  cameraStream?.getTracks().forEach(t=>t.stop());cameraStream=null;
+  $('cameraVideo').srcObject=null;$('cameraBox').classList.remove('on');
+}
+async function getCameraImage(){
+  const v=$('cameraVideo');if(!cameraStream||!v.videoWidth)return null;
+  const c=document.createElement('canvas');c.width=Math.min(v.videoWidth,960);c.height=Math.round(v.videoHeight*c.width/v.videoWidth);
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const blob=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',0.72));if(!blob)return null;
+  const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(blob)});
+  return {mimeType:'image/jpeg',data};
+}
+
 function stopRecording(){
   if(callTimer){clearTimeout(callTimer);callTimer=null}
   if(mediaRecorder&&mediaRecorder.state!=='inactive'){try{mediaRecorder.stop()}catch(e){}}
@@ -253,6 +281,8 @@ function endCall(){
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}armWakeWord()};$('mic').onclick=()=>{enableVoice();if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=false;listen()};$('endCall').onclick=endCall;
+$('cameraBtn').onclick=startCamera;$('stopCamera').onclick=closeCamera;$('snapAsk').onclick=async()=>{const prompt=$('text').value.trim()||'Please describe what you can see through my camera.';const image=await getCameraImage();if(!image){setBusy(false,'پہلے کیمرہ آن کریں اور تصویر تیار ہونے دیں۔');return}ask(prompt,false,image)};
+$('ytSearch').onclick=()=>{const q=$('ytQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener')};
 $('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
