@@ -293,18 +293,21 @@ function performVoiceCommand(raw){
   const t=raw.toLowerCase().trim().replace(/[.,!?،؛]/g,' ').replace(/\s+/g,' ');
   const has=(...words)=>words.some(w=>t.includes(w));
   let url=null,reply='';
-  if(has('open instagram','instagram kholo','انسٹاگرام کھولو','انسٹاگرام اوپن کرو','انسٹاگرام کھول دو')){url='instagram://app';reply='Instagram کھول رہی ہوں۔'}
-  else if(has('open facebook','facebook kholo','فیس بک کھولو','فیس بک اوپن کرو','فیس بک کھول دو')){url='fb://';reply='Facebook کھول رہی ہوں۔'}
-  else if(has('open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ اوپن کرو','واٹس ایپ کھول دو')){url='whatsapp://';reply='WhatsApp کھول رہی ہوں۔'}
+  if(has('open instagram','instagram kholo','انسٹاگرام کھولو','انسٹاگرام اوپن کرو','انسٹاگرام کھول دو')){url='instagram://app';reply='Instagram کھولنے کی درخواست بھیج رہی ہوں۔'}
+  else if(has('open facebook','facebook kholo','فیس بک کھولو','فیس بک اوپن کرو','فیس بک کھول دو')){url='fb://';reply='Facebook کھولنے کی درخواست بھیج رہی ہوں۔'}
+  else if(has('open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ اوپن کرو','واٹس ایپ کھول دو')){url='whatsapp://';reply='WhatsApp کھولنے کی درخواست بھیج رہی ہوں۔'}
+  else if(has('open snapchat','snapchat kholo','اسنیپ چیٹ کھولو','اسنیپ چیٹ اوپن کرو','اسنیپ چیٹ کھول دو')){url='snapchat://';reply='Snapchat کھولنے کی درخواست بھیج رہی ہوں۔'}
   else if(has('open youtube','youtube kholo','یوٹیوب کھولو','یوٹیوب اوپن کرو','یوٹیوب کھول دو')){url='https://www.youtube.com/';reply='YouTube کھول رہی ہوں۔'}
   else if(has('open google','google kholo','گوگل کھولو','گوگل اوپن کرو','گوگل کھول دو')){url='https://www.google.com/';reply='Google کھول رہی ہوں۔'}
-  else if(has('open gallery','open photos','gallery kholo','photos kholo','گیلری کھولو','فوٹوز کھولو','تصاویر کھولو')){show('chat');$('galleryInput').click();reply='Gallery کا انتخابی ونڈو کھول دیا ہے۔ تصویر منتخب کریں۔'}
+  else if(has('open gallery','open photos','gallery kholo','photos kholo','گیلری کھولو','فوٹوز کھولو','تصاویر کھولو')){show('chat');$('galleryInput').click();reply='Gallery کا انتخابی ونڈو کھولنے کی کوشش کر رہی ہوں۔ اگر نہ کھلے تو Gallery بٹن دبائیں۔'}
   else if(has('read my instagram messages','read instagram message','read whatsapp messages','read my whatsapp message','میرا میسج پڑھو','میسج پڑھ کر سناؤ','انسٹاگرام کا میسج پڑھو','واٹس ایپ کا میسج پڑھو')){
-    reply='میں دوسری ایپ کے اندر موجود میسجز خود نہیں پڑھ سکتی، کیونکہ iPhone ویب ایپ کو ان تک رسائی نہیں دیتا۔ میسج کو Share کرکے SABA میں بھیج دیں، پھر میں اسے پڑھ کر سناؤں گی اور جواب تیار کر دوں گی۔';
+    reply='میں دوسری ایپ کے اندر موجود پرائیویٹ میسجز خود نہیں پڑھ سکتی۔ iPhone کی اجازت کے بغیر ویب ایپ کو ان تک رسائی نہیں ملتی۔ میسج کو Share کرکے SABA میں بھیج دیں؛ پھر میں اسے پڑھ کر سناؤں گی اور جواب تیار کر دوں گی۔';
     chat.push({role:'user',text:raw},{role:'model',text:reply});chat=chat.slice(-60);save('u_chat',chat);render();say(reply,true);setBusy(false,reply);return true;
   }else{
+    const replyMatch=t.match(/^(?:whatsapp par jawab bhejo|whatsapp reply|reply on whatsapp|جواب واٹس ایپ پر بھیجو|واٹس ایپ پر جواب بھیجو)\s+(.+)$/i);
+    if(replyMatch){url='https://wa.me/?text='+encodeURIComponent(replyMatch[1].trim());reply='WhatsApp میں جواب تیار کرکے کھول رہی ہوں۔ درست شخص منتخب کرکے Send دبائیں۔'}
     const patterns=[/^(?:search google for|google par|google pe|گوگل پر)\s+(.+?)(?:\s+(?:search karo|سرچ کرو|تلاش کرو))?$/i,/^(.+?)\s+(?:google par search karo|گوگل پر سرچ کرو|سرچ کرو)$/i];
-    for(const p of patterns){const m=t.match(p);if(m&&m[1]){url='https://www.google.com/search?q='+encodeURIComponent(m[1].trim());reply='گوگل پر تلاش کر رہی ہوں: '+m[1].trim();break}}
+    if(!url)for(const p of patterns){const m=t.match(p);if(m&&m[1]){url='https://www.google.com/search?q='+encodeURIComponent(m[1].trim());reply='گوگل پر تلاش کر رہی ہوں: '+m[1].trim();break}}
   }
   if(!url){const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\s+(.+)$/i);if(sm){const name=sm[1].trim();url='shortcuts://run-shortcut?name='+encodeURIComponent(name);reply='iPhone Shortcut چلانے کی درخواست بھیج رہی ہوں: '+name}}
   if(!url)return false;
@@ -355,7 +358,8 @@ $('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='rec
 $('clearSelectedImage').onclick=()=>{selectedImage=null;$('selectedImagePanel').classList.remove('on');$('selectedImagePreview').removeAttribute('src');$('text').placeholder='Message Saba';setBusy(false,'منتخب تصویر ہٹا دی گئی۔')};
 $('cameraBtn').onclick=startCamera;$('takePhoto').onclick=()=>{enableVoice();takePhoto()};$('recordVideo').onclick=startVideoRecording;$('galleryBtn').onclick=()=>$('galleryInput').click();$('galleryInput').onchange=e=>{const file=e.target.files&&e.target.files[0];if(file)chooseGallery(file);e.target.value=''};$('stopCamera').onclick=closeCamera;$('snapAsk').onclick=async()=>{enableVoice();const prompt=$('text').value.trim()||'Please describe what you can see through my camera.';const image=await getCameraImage();if(!image){setBusy(false,'پہلے کیمرہ آن کریں اور تصویر تیار ہونے دیں۔');return}ask(prompt,false,image)};
 $('ytSearch').onclick=()=>{const q=$('ytQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener')};
-$('send').onsubmit=e=>{e.preventDefault();enableVoice();ask($('text').value)};\n$('testVoice').onclick=()=>{enableVoice();const ok=say('السلام علیکم! میں صبا ہوں۔ اب میری آواز سنائی دے رہی ہے؟');if(!ok)setBusy(false,'آواز دستیاب نہیں۔ iPhone کا ساؤنڈ اور Safari چیک کریں۔')};
+$('send').onsubmit=e=>{e.preventDefault();enableVoice();ask($('text').value)};
+$('testVoice').onclick=()=>{enableVoice();const ok=say('السلام علیکم! میں صبا ہوں۔ اب میری آواز سنائی دے رہی ہے؟');if(!ok)setBusy(false,'آواز دستیاب نہیں۔ iPhone کا ساؤنڈ اور Safari چیک کریں۔')};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
 $('web').onclick=()=>{const q=$('q').value.trim();if(q)open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank')};
