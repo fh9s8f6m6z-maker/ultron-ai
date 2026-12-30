@@ -63,7 +63,7 @@ nav button.on{color:#fff;text-shadow:0 0 10px var(--r)}
 <section id="settings"><h2>SETTINGS</h2><div class="panel">
 <label>Backend access code<input id="code" type="password"></label>
 <label>Voice language<select id="lang"><option value="hi-IN">Hindi</option><option value="ur-PK">Urdu</option><option value="en-US">English</option></select></label>
-<label class="row"><input type="checkbox" id="speak" style="width:auto">صبا کی آواز میں جواب دیں</label>
+<label class="row"><input type="checkbox" id="speak" style="width:auto">صبا کی آواز میں جواب دیں</label><div class="row"><button type="button" id="testVoice">🔊 Test SABA voice</button></div>
 <label class="row"><input type="checkbox" id="share" style="width:auto">Send saved memories to Gemini with messages</label>
 <div class="row"><button id="wipe">Erase chat and memories</button></div></div>
 <div class="panel"><h2>WHAT WORKS</h2><p>On this device: Saba dashboard, chat, local memory, search, settings, and microphone recording where supported.</p><small>Needs the backend: AI replies. Not built: account sync, always-on background wake word, unrestricted phone control, or automatic control of other apps.</small></div></section>
@@ -355,9 +355,9 @@ function endCall(){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('core').onclick=()=>{enableVoice();if(callMode){if(mediaRecorder?.state==='recording')stopRecording();else endCall();return}armWakeWord()};$('mic').onclick=()=>{enableVoice();if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}callMode=false;listen()};$('endCall').onclick=endCall;
 $('clearSelectedImage').onclick=()=>{selectedImage=null;$('selectedImagePanel').classList.remove('on');$('selectedImagePreview').removeAttribute('src');$('text').placeholder='Message Saba';setBusy(false,'منتخب تصویر ہٹا دی گئی۔')};
-$('cameraBtn').onclick=startCamera;$('takePhoto').onclick=takePhoto;$('recordVideo').onclick=startVideoRecording;$('galleryBtn').onclick=()=>$('galleryInput').click();$('galleryInput').onchange=e=>{const file=e.target.files&&e.target.files[0];if(file)chooseGallery(file);e.target.value=''};$('stopCamera').onclick=closeCamera;$('snapAsk').onclick=async()=>{const prompt=$('text').value.trim()||'Please describe what you can see through my camera.';const image=await getCameraImage();if(!image){setBusy(false,'پہلے کیمرہ آن کریں اور تصویر تیار ہونے دیں۔');return}ask(prompt,false,image)};
+$('cameraBtn').onclick=startCamera;$('takePhoto').onclick=()=>{enableVoice();takePhoto()};$('recordVideo').onclick=startVideoRecording;$('galleryBtn').onclick=()=>$('galleryInput').click();$('galleryInput').onchange=e=>{const file=e.target.files&&e.target.files[0];if(file)chooseGallery(file);e.target.value=''};$('stopCamera').onclick=closeCamera;$('snapAsk').onclick=async()=>{enableVoice();const prompt=$('text').value.trim()||'Please describe what you can see through my camera.';const image=await getCameraImage();if(!image){setBusy(false,'پہلے کیمرہ آن کریں اور تصویر تیار ہونے دیں۔');return}ask(prompt,false,image)};
 $('ytSearch').onclick=()=>{const q=$('ytQuery').value.trim();if(q)window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(q),'_blank','noopener')};
-$('send').onsubmit=e=>{e.preventDefault();ask($('text').value)};
+$('send').onsubmit=e=>{e.preventDefault();enableVoice();ask($('text').value)};\n$('testVoice').onclick=()=>{enableVoice();const ok=say('السلام علیکم! میں صبا ہوں۔ اب میری آواز سنائی دے رہی ہے؟');if(!ok)setBusy(false,'آواز دستیاب نہیں۔ iPhone کا ساؤنڈ اور Safari چیک کریں۔')};
 $('addMem').onsubmit=e=>{e.preventDefault();const v=$('mem').value.trim();if(v){mems.push(v);save('u_mem',mems);$('mem').value='';render()}};
 $('find').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim().toLowerCase();if(!q)return;const h=[...mems,...chat.map(m=>m.text)].filter(t=>t.toLowerCase().includes(q));$('hits').replaceChildren(...(h.length?h:['No matches']).map(t=>el('li',t)))};
 $('web').onclick=()=>{const q=$('q').value.trim();if(q)open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank')};
