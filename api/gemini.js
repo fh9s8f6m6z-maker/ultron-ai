@@ -12,6 +12,43 @@ module.exports = async function handler(req, res) {
   if (req.headers["x-access-code"] !== code) return res.status(401).json({ error: "Wrong access code" });
 
   const body = req.body && typeof req.body === "object" ? req.body : {};
+  if (body.imageEdit && body.imageEdit.image && typeof body.imageEdit.image.data === "string") {
+    const source = body.imageEdit.image;
+    const prompt = String(body.imageEdit.prompt || "").trim().slice(0, 1500);
+    if (!prompt) return res.status(400).json({ error: "تصویر میں کیا تبدیلی کرنی ہے، وہ بتائیں۔" });
+    if (source.data.length > 3400000) return res.status(413).json({ error: "تصویر بڑی ہے۔ چھوٹی تصویر منتخب کریں۔" });
+    const mimeType = String(source.mimeType || "image/jpeg").split(";")[0].toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return res.status(400).json({ error: "Unsupported image format: " + mimeType });
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 55000);
+      let response;
+      try {
+        response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [
+              { inline_data: { mime_type: mimeType, data: source.data } },
+              { text: "Edit the supplied image according to this instruction: " + prompt + ". Preserve the original person's identity and important visual details unless the user explicitly asks to change them. Return the edited image, not just editing instructions." }
+            ]}],
+            generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
+          })
+        });
+      } finally { clearTimeout(timeout); }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) return res.status(502).json({ error: result.error?.message || "Gemini image editing request failed", upstreamStatus: response.status });
+      const parts = result.candidates?.[0]?.content?.parts || [];
+      const imagePart = parts.find(p => (p.inline_data || p.inlineData)?.data);
+      const textReply = parts.filter(p => p.text && !p.thought).map(p => p.text).join(" ").trim();
+      if (!imagePart) return res.status(502).json({ error: textReply || "Gemini نے کوئی ایڈٹ شدہ تصویر واپس نہیں کی۔" });
+      const blob = imagePart.inline_data || imagePart.inlineData;
+      return res.status(200).json({ reply: textReply || "تصویر ایڈٹ ہوگئی۔ مزید تبدیلی بتائیں۔", editedImage: { mimeType: blob.mime_type || blob.mimeType || "image/png", data: blob.data } });
+    } catch (error) {
+      return res.status(502).json({ error: error.name === "AbortError" ? "Image editing timed out. Try a smaller image." : "Could not reach Gemini image editing." });
+    }
+  }
   const audio = body.audio && typeof body.audio.data === "string" ? body.audio : null;
   const image = body.image && typeof body.image.data === "string" ? body.image : null;
   const video = body.video && typeof body.video.data === "string" ? body.video : null;
