@@ -291,27 +291,25 @@ function startSpeechListening(){
 }
 function performVoiceCommand(raw){
   const t=raw.toLowerCase().trim().replace(/[.,!?،؛]/g,' ').replace(/\s+/g,' ');
+  const has=(...words)=>words.some(w=>t.includes(w));
   let url=null,reply='';
-  const open=(names)=>names.some(x=>t.includes(x));
-  if(open(['open google','google kholo','گوگل کھولو','گوگل کھول دو','گوگل اوپن کرو','open گوگل'])){
-    url='https://www.google.com/';reply='گوگل کھول رہی ہوں۔';
-  }else if(open(['open youtube','youtube kholo','یوٹیوب کھولو','یوٹیوب کھول دو','یوٹیوب اوپن کرو'])){
-    url='https://www.youtube.com/';reply='یوٹیوب کھول رہی ہوں۔';
-  }else if(open(['open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ کھول دو','واٹس ایپ اوپن کرو'])){
-    url='https://wa.me/';reply='واٹس ایپ کھول رہی ہوں۔';
+  if(has('open instagram','instagram kholo','انسٹاگرام کھولو','انسٹاگرام اوپن کرو','انسٹاگرام کھول دو')){url='instagram://app';reply='Instagram کھول رہی ہوں۔'}
+  else if(has('open facebook','facebook kholo','فیس بک کھولو','فیس بک اوپن کرو','فیس بک کھول دو')){url='fb://';reply='Facebook کھول رہی ہوں۔'}
+  else if(has('open whatsapp','whatsapp kholo','واٹس ایپ کھولو','واٹس ایپ اوپن کرو','واٹس ایپ کھول دو')){url='whatsapp://';reply='WhatsApp کھول رہی ہوں۔'}
+  else if(has('open youtube','youtube kholo','یوٹیوب کھولو','یوٹیوب اوپن کرو','یوٹیوب کھول دو')){url='https://www.youtube.com/';reply='YouTube کھول رہی ہوں۔'}
+  else if(has('open google','google kholo','گوگل کھولو','گوگل اوپن کرو','گوگل کھول دو')){url='https://www.google.com/';reply='Google کھول رہی ہوں۔'}
+  else if(has('open gallery','open photos','gallery kholo','photos kholo','گیلری کھولو','فوٹوز کھولو','تصاویر کھولو')){show('chat');$('galleryInput').click();reply='Gallery کا انتخابی ونڈو کھول دیا ہے۔ تصویر منتخب کریں۔'}
+  else if(has('read my instagram messages','read instagram message','read whatsapp messages','read my whatsapp message','میرا میسج پڑھو','میسج پڑھ کر سناؤ','انسٹاگرام کا میسج پڑھو','واٹس ایپ کا میسج پڑھو')){
+    reply='میں دوسری ایپ کے اندر موجود میسجز خود نہیں پڑھ سکتی، کیونکہ iPhone ویب ایپ کو ان تک رسائی نہیں دیتا۔ میسج کو Share کرکے SABA میں بھیج دیں، پھر میں اسے پڑھ کر سناؤں گی اور جواب تیار کر دوں گی۔';
+    chat.push({role:'user',text:raw},{role:'model',text:reply});chat=chat.slice(-60);save('u_chat',chat);render();say(reply,true);setBusy(false,reply);return true;
   }else{
     const patterns=[/^(?:search google for|google par|google pe|گوگل پر)\s+(.+?)(?:\s+(?:search karo|سرچ کرو|تلاش کرو))?$/i,/^(.+?)\s+(?:google par search karo|گوگل پر سرچ کرو|سرچ کرو)$/i];
     for(const p of patterns){const m=t.match(p);if(m&&m[1]){url='https://www.google.com/search?q='+encodeURIComponent(m[1].trim());reply='گوگل پر تلاش کر رہی ہوں: '+m[1].trim();break}}
   }
-  if(!url){
-    const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\s+(.+)$/i);
-    if(sm){const name=sm[1].trim();url='shortcuts://run-shortcut?name='+encodeURIComponent(name);reply='iPhone Shortcut چلانے کی درخواست بھیج رہی ہوں: '+name}
-  }
+  if(!url){const sm=t.match(/^(?:run shortcut|shortcut chalao|شارٹ کٹ چلاؤ|شارٹ کٹ چلاو)\s+(.+)$/i);if(sm){const name=sm[1].trim();url='shortcuts://run-shortcut?name='+encodeURIComponent(name);reply='iPhone Shortcut چلانے کی درخواست بھیج رہی ہوں: '+name}}
   if(!url)return false;
-  chat.push({role:'user',text:raw},{role:'model',text:reply});chat=chat.slice(-60);save('u_chat',chat);render();
-  setBusy(false,reply);
-  setTimeout(()=>{window.location.href=url},500);
-  return true;
+  chat.push({role:'user',text:raw},{role:'model',text:reply});chat=chat.slice(-60);save('u_chat',chat);render();setBusy(false,reply);
+  setTimeout(()=>{window.location.href=url},450);return true;
 }
 function armWakeWord(){conversationOn=true;callMode=true;if(!SR){setBusy(true,'صبا سن رہی ہے — بات کریں، جواب آواز میں ملے گا۔');listen();return}startSpeechListening();setBusy(true,'صبا سن رہی ہے — بات شروع کریں۔ ختم کرنے کے لیے End call دبائیں۔')}
 async function listen(){
