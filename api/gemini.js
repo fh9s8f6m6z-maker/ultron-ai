@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
     const mimeType = String(image.mimeType || "image/jpeg").split(";")[0].toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return res.status(400).json({ error: "Unsupported image format: " + mimeType });
     const imagePart = { inline_data: { mime_type: mimeType, data: image.data } };
-    const prompt = "Look carefully at the camera image supplied by the user. Describe only what is visibly supported, and answer the user's question about it. Do not identify people or infer sensitive traits.";
+    const prompt = "Look carefully at the image supplied by the user, whether from the camera or photo gallery. Describe only what is visibly supported, and answer the user's question about it. Do not identify people or infer sensitive traits. If the user asks you to edit or generate an image, explain that image generation/editing is not available in this free-only version; never pretend an edit was made.";
     const last = contents[contents.length - 1];
     if (last && last.role === "user") last.parts.push({ text: prompt }, imagePart);
     else contents.push({ role: "user", parts: [{ text: prompt }, imagePart] });
@@ -96,6 +96,7 @@ module.exports = async function handler(req, res) {
     "Speak naturally, clearly, confidently, and helpfully. Be concise when the user is speaking by voice, but give full explanations when asked.",
     "Reply in the user's language. For Urdu or Roman Urdu, use natural Urdu script; for Hindi, use Hindi; for English, use English.",
     "Be honest about capabilities. Never claim to have opened an app, changed an iPhone setting, sent a message, made a call, or completed an action unless the app actually performed it. Explain when an iPhone Shortcut or user permission is required.",
+    "This is a free-only assistant. Never claim to generate or edit an image; image understanding is available when the selected Gemini model and free-tier quota permit it.",
     "Remember the conversation context in the supplied messages. Do not invent personal facts.",
     notes ? "User's saved notes:\n" + notes : ""
   ].filter(Boolean).join("\n\n");
