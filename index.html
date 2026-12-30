@@ -104,7 +104,7 @@ try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
 const u=new SpeechSynthesisUtterance(t);
 u.lang=cfg.lang||'ur-PK';
 u.rate=0.96;u.pitch=1.08;u.volume=1;
-u.onerror=()=>{setBusy(false,'صبا کا جواب چیٹ میں ہے، مگر iPhone نے آواز نہیں چلائی۔ آواز کی اجازت اور فون کا ساؤنڈ چیک کریں۔');if(continueCall&&callMode)setTimeout(()=>startSpeechListening(),700)};
+u.onerror=()=>{setBusy(false,'صبا کا جواب چیٹ میں ہے، مگر iPhone نے آواز نہیں چلائی۔ آواز کی اجازت اور فون کا ساؤنڈ چیک کریں۔');if(continueCall&&callMode)setTimeout(()=>{if(SR)startSpeechListening();else listen()},700)};
 const voices=speechSynthesis.getVoices()||[];
 const lang=(cfg.lang||'ur-PK').toLowerCase().split('-')[0];
 const matching=voices.filter(v=>(v.lang||'').toLowerCase().startsWith(lang));
@@ -113,7 +113,7 @@ const femaleNames=/female|woman|zira|samantha|lekha|veena|heera|priya|google ह
 const female=matching.find(v=>femaleNames.test(v.name||''))||hindiVoices.find(v=>femaleNames.test(v.name||''));
 const chosen=female||matching[0]||hindiVoices[0];
 if(chosen)u.voice=chosen;
-u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}conversationOn=false;startSpeechListening()};setTimeout(resume,450)}};
+u.onend=()=>{if(continueCall&&callMode){const resume=()=>{if(!callMode)return;if(busy){setTimeout(resume,250);return}conversationOn=false;if(SR)startSpeechListening();else listen()};setTimeout(resume,450)}};
 try{speechSynthesis.speak(u);return true}catch(e){setBusy(false,'آواز شروع نہیں ہو سکی: '+e.message);return false}
 }
 async function ask(text,continueCall=false){
@@ -212,7 +212,7 @@ function performVoiceCommand(raw){
   setTimeout(()=>{window.location.href=url},500);
   return true;
 }
-function armWakeWord(){conversationOn=false;if(!SR){callMode=false;setBusy(false,'اس Safari میں Wake Word دستیاب نہیں۔ مائیک بٹن سے دستی طور پر بات ریکارڈ کریں۔');return}callMode=true;startSpeechListening();setBusy(true,'صبا تیار ہے — “Hello Saba” یا “Saba, بات سنو” کہیں۔')}
+function armWakeWord(){conversationOn=false;callMode=true;if(!SR){conversationOn=true;setBusy(true,'صبا سن رہی ہے — بولیں، خاموش ہوتے ہی جواب دے گی۔');listen();return}startSpeechListening();setBusy(true,'صبا تیار ہے — “Hello Saba” یا “Saba, بات سنو” کہیں۔')}
 async function listen(){
   if(busy)return;
   if(mediaRecorder&&mediaRecorder.state==='recording'){stopRecording();return}
@@ -233,7 +233,7 @@ async function listen(){
       if(monitorTimer)clearInterval(monitorTimer);try{audioContext?.close()}catch(e){}
       mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null;
       $('mic').textContent='Speak';
-      if(blob.size<1500){setBusy(false,'آواز ریکارڈ نہیں ہوئی۔ دوبارہ کوشش کریں۔');if(callMode)armWakeWord();return}
+      if(blob.size<1500){setBusy(false,'آواز ریکارڈ نہیں ہوئی۔ دوبارہ کوشش کریں۔');if(callMode){if(SR)armWakeWord();else listen()}return}
       askAudio(blob,blob.type);
     };
     mediaRecorder.start(250);$('mic').textContent='Stop';
