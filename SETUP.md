@@ -15,7 +15,7 @@ Never place either value in `index.html`, GitHub source, or a public message. Af
 1. Open the production URL in Safari.
 2. Open SABA → Settings and enter the same `APP_ACCESS_CODE` saved in Vercel.
 3. Keep the voice language set to Urdu if you want Urdu responses.
-4. Tap the SABA core once to request a foreground voice session. If Safari supports speech recognition, say “Hello Saba” or “Saba, baat suno”. Otherwise use the Speak button.
+4. Tap the SABA core once to start a foreground voice session. If Safari supports speech recognition, say “Hello Saba” or “Saba, baat suno”. If not, SABA falls back to microphone recording and automatically sends your speech after a short silence. You can also use Speak for a one-off voice message.
 5. To add it to the Home Screen, use Safari Share → Add to Home Screen.
 
 ## What this web app can do
