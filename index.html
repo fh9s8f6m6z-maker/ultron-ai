@@ -403,4 +403,31 @@ $('check').onclick=async()=>{backend='Testing';render();try{const r=await fetch(
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))}
 const tick=()=>$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 setInterval(tick,10000);tick();onoffline=ononline=render;render();
-</script></body></html>
+</script>
+<script>
+(()=>{
+const btn=(n,f)=>{const b=el('button',n);b.type='button';b.onclick=f;return b};
+const box=el('div','','panel'),row=el('div','','row');
+box.append(el('h2','SOCIAL MEDIA'),row);
+[['Instagram','Instagram کیپشن لکھو: '],['TikTok','TikTok ویڈیو آئیڈیا دو: '],['YouTube','YouTube ٹائٹل لکھو: '],['WhatsApp','WhatsApp پیغام لکھو: ']]
+.forEach(([n,t])=>row.append(btn(n,()=>{show('chat');$('text').value=t;$('text').focus()})));
+$('actions').prepend(box);
+const old=render;
+render=function(){
+  old();
+  chat.forEach((m,i)=>{
+    const d=$('log').children[i];
+    if(!d||m.role!=='model'||m.err)return;
+    const r=el('div','','row');
+    r.append(
+      btn('Copy',()=>navigator.clipboard.writeText(m.text)),
+      btn('WhatsApp',()=>{if(confirm('WhatsApp میں کھولوں؟'))location.href='https://wa.me/?text='+encodeURIComponent(m.text)}),
+      btn('Share',()=>navigator.share&&navigator.share({text:m.text}).catch(()=>{}))
+    );
+    d.append(r);
+  });
+};
+render();
+})();
+</script>
+</body></html>
