@@ -430,4 +430,23 @@ render=function(){
 render();
 })();
 </script>
+  <script>
+(()=>{
+const AC=window.AudioContext||window.webkitAudioContext;
+let ctx;
+startSpeechListening=()=>{if(callMode)listen()};
+const band=()=>{
+  if(mediaRecorder)mediaRecorder.onstop=()=>{mediaStream?.getTracks().forEach(t=>t.stop());mediaStream=null};
+  endCall();mediaRecorder=null;
+};
+$('core').onclick=()=>{
+  if(AC&&!ctx){ctx=new AC();ctx.close=()=>Promise.resolve();window.AudioContext=function(){return ctx}}
+  ctx?.resume();
+  enableVoice();
+  if(callMode){band();return}
+  callMode=true;conversationOn=true;listen();
+};
+$('endCall').onclick=band;
+})();
+</script>
 </body></html>
